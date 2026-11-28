@@ -5,21 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aeropriority"
 version = "1.0.0"
-<<<<<<< HEAD
-description = "Feedback-driven progressive drone image transmission for search and rescue"
-=======
 description = "Feedback-driven, bandwidth-aware ROI drone image transmission over TCP"
->>>>>>> 64a03782640420c2397aaf13d320a7184e7b6f8d
 requires-python = ">=3.10"
 dependencies = [
     "Flask>=3.0,<4",
     "numpy>=1.24,<3",
     "onnxruntime>=1.18,<2",
     "Pillow>=10.3,<14",
-<<<<<<< HEAD
-    "scikit-image>=0.22,<1",
-=======
->>>>>>> 64a03782640420c2397aaf13d320a7184e7b6f8d
 ]
 
 [project.scripts]
