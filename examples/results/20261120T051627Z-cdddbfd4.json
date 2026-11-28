@@ -1,0 +1,1462 @@
+{
+  "id": "20261120T051627Z-cdddbfd4",
+  "created": "2026-11-20T05:16:08.808038+00:00",
+  "runs": [
+    {
+      "session": "9ee7b2df89214329b84c8faea38f89a5",
+      "image": "Actor001_a10_f0001.jpg",
+      "image_path": "data/nomad/images/Actor001/Actor001_a10/Actor001_a10_f0001.jpg",
+      "dataset": "nomad",
+      "modality": "visual",
+      "strategy": "full",
+      "repeat": 1,
+      "width": 2000,
+      "height": 1125,
+      "model": "yolov8n.onnx",
+      "model_sha256": "162ec5e9d2886fc411e4b81811c731e81a72c8f85571de1e0ab040833d92d4f2",
+      "configuration": {
+        "strategy": "full",
+        "tile_width": 256,
+        "tile_height": 256,
+        "preview_edge": 384,
+        "quality": 84,
+        "confidence": 0.15,
+        "recognition": 0.35,
+        "classes": [
+          "person"
+        ],
+        "weights": [
+          0.28,
+          0.17,
+          0.32,
+          0.13,
+          0.1
+        ],
+        "completion": "all",
+        "tile_budget": 24,
+        "max_batch": 8,
+        "ack_timeout": 2,
+        "ack_retries": 2,
+        "analysis_every": 8
+      },
+      "network": {
+        "mode": "application",
+        "kbps": 5000,
+        "delay_ms": 8,
+        "jitter_ms": 0,
+        "loss_pct": 0,
+        "seed": 1729,
+        "interface": "lo",
+        "schedule": []
+      },
+      "netem": null,
+      "completion_reason": "all",
+      "time_s": 1.720449488999975,
+      "recognition_s": 1.686690158000033,
+      "recognition_stage": "final",
+      "bytes_before_recognition": 941030,
+      "recognition_basis": "ground-truth IoU\u22650.50",
+      "tx_bytes": 941199,
+      "rx_bytes": 941199,
+      "tiles": 0,
+      "tiles_total": 0,
+      "application_retries": 0,
+      "application_recovery_bytes": 0,
+      "simulated_recovery_bytes": 0,
+      "psnr": 33.64980422001421,
+      "ssim": 0.9556356550434716,
+      "image_exact": false,
+      "roi_psnr": 33.79629939355338,
+      "roi_ssim": 0.9527839621259262,
+      "roi_exact_count": 0,
+      "roi_count": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1,
+      "fp": 1,
+      "fn": 0,
+      "predictions": [
+        {
+          "box": [
+            558.7116479873657,
+            676.8947601318359,
+            654.9642324447632,
+            841.8725967407227
+          ],
+          "label": "person",
+          "confidence": 0.5416951179504395
+        },
+        {
+          "box": [
+            598.5750913619995,
+            678.1955242156982,
+            652.4785280227661,
+            798.5538959503174
+          ],
+          "label": "person",
+          "confidence": 0.43865275382995605
+        }
+      ],
+      "annotations": [
+        {
+          "box": [
+            588.4502923976609,
+            678.3625730994153,
+            654.9707602339181,
+            793.859649122807
+          ],
+          "label": "person",
+          "visibility": "100"
+        }
+      ],
+      "tile_order": [],
+      "windows": []
+    },
+    {
+      "session": "951bf8b18c544165b66c89577c829dbc",
+      "image": "Actor001_a10_f0001.jpg",
+      "image_path": "data/nomad/images/Actor001/Actor001_a10/Actor001_a10_f0001.jpg",
+      "dataset": "nomad",
+      "modality": "visual",
+      "strategy": "fixed",
+      "repeat": 1,
+      "width": 2000,
+      "height": 1125,
+      "model": "yolov8n.onnx",
+      "model_sha256": "162ec5e9d2886fc411e4b81811c731e81a72c8f85571de1e0ab040833d92d4f2",
+      "configuration": {
+        "strategy": "fixed",
+        "tile_width": 256,
+        "tile_height": 256,
+        "preview_edge": 384,
+        "quality": 84,
+        "confidence": 0.15,
+        "recognition": 0.35,
+        "classes": [
+          "person"
+        ],
+        "weights": [
+          0.28,
+          0.17,
+          0.32,
+          0.13,
+          0.1
+        ],
+        "completion": "all",
+        "tile_budget": 24,
+        "max_batch": 8,
+        "ack_timeout": 2,
+        "ack_retries": 2,
+        "analysis_every": 8
+      },
+      "network": {
+        "mode": "application",
+        "kbps": 5000,
+        "delay_ms": 8,
+        "jitter_ms": 0,
+        "loss_pct": 0,
+        "seed": 1729,
+        "interface": "lo",
+        "schedule": []
+      },
+      "netem": null,
+      "completion_reason": "all",
+      "time_s": 2.644427625999924,
+      "recognition_s": 0.20158240199998545,
+      "recognition_stage": "preview",
+      "bytes_before_recognition": 37459,
+      "recognition_basis": "ground-truth IoU\u22650.50",
+      "tx_bytes": 993588,
+      "rx_bytes": 993588,
+      "tiles": 40,
+      "tiles_total": 40,
+      "application_retries": 0,
+      "application_recovery_bytes": 0,
+      "simulated_recovery_bytes": 0,
+      "psnr": 33.64980422001421,
+      "ssim": 0.9556356550434716,
+      "image_exact": false,
+      "roi_psnr": 33.79629939355338,
+      "roi_ssim": 0.9527839621259262,
+      "roi_exact_count": 0,
+      "roi_count": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1,
+      "fp": 1,
+      "fn": 0,
+      "predictions": [
+        {
+          "box": [
+            558.7116479873657,
+            676.8947601318359,
+            654.9642324447632,
+            841.8725967407227
+          ],
+          "label": "person",
+          "confidence": 0.5416951179504395
+        },
+        {
+          "box": [
+            598.5750913619995,
+            678.1955242156982,
+            652.4785280227661,
+            798.5538959503174
+          ],
+          "label": "person",
+          "confidence": 0.43865275382995605
+        }
+      ],
+      "annotations": [
+        {
+          "box": [
+            588.4502923976609,
+            678.3625730994153,
+            654.9707602339181,
+            793.859649122807
+          ],
+          "label": "person",
+          "visibility": "100"
+        }
+      ],
+      "tile_order": [
+        18,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "windows": [
+        {
+          "round": 1,
+          "tile_ids": [
+            18,
+            26,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "18": 1.0,
+            "26": 1.0,
+            "0": 0,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0,
+            "5": 0
+          }
+        },
+        {
+          "round": 2,
+          "tile_ids": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "6": 0,
+            "7": 0,
+            "8": 0,
+            "9": 0,
+            "10": 0,
+            "11": 0,
+            "12": 0,
+            "13": 0
+          }
+        },
+        {
+          "round": 3,
+          "tile_ids": [
+            14,
+            15,
+            16,
+            17,
+            19,
+            20,
+            21,
+            22
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "14": 0,
+            "15": 0,
+            "16": 0,
+            "17": 0,
+            "19": 0,
+            "20": 0,
+            "21": 0,
+            "22": 0
+          }
+        },
+        {
+          "round": 4,
+          "tile_ids": [
+            23,
+            24,
+            25,
+            27,
+            28,
+            29,
+            30,
+            31
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "23": 0,
+            "24": 0,
+            "25": 0,
+            "27": 0,
+            "28": 0,
+            "29": 0,
+            "30": 0,
+            "31": 0
+          }
+        },
+        {
+          "round": 5,
+          "tile_ids": [
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "32": 0,
+            "33": 0,
+            "34": 0,
+            "35": 0,
+            "36": 0,
+            "37": 0,
+            "38": 0,
+            "39": 0
+          }
+        }
+      ]
+    },
+    {
+      "session": "27fcafa359db45ae86e81fee4930feb0",
+      "image": "Actor001_a10_f0001.jpg",
+      "image_path": "data/nomad/images/Actor001/Actor001_a10/Actor001_a10_f0001.jpg",
+      "dataset": "nomad",
+      "modality": "visual",
+      "strategy": "adaptive",
+      "repeat": 1,
+      "width": 2000,
+      "height": 1125,
+      "model": "yolov8n.onnx",
+      "model_sha256": "162ec5e9d2886fc411e4b81811c731e81a72c8f85571de1e0ab040833d92d4f2",
+      "configuration": {
+        "strategy": "adaptive",
+        "tile_width": 256,
+        "tile_height": 256,
+        "preview_edge": 384,
+        "quality": 84,
+        "confidence": 0.15,
+        "recognition": 0.35,
+        "classes": [
+          "person"
+        ],
+        "weights": [
+          0.28,
+          0.17,
+          0.32,
+          0.13,
+          0.1
+        ],
+        "completion": "all",
+        "tile_budget": 24,
+        "max_batch": 8,
+        "ack_timeout": 2,
+        "ack_retries": 2,
+        "analysis_every": 8
+      },
+      "network": {
+        "mode": "application",
+        "kbps": 5000,
+        "delay_ms": 8,
+        "jitter_ms": 0,
+        "loss_pct": 0,
+        "seed": 1729,
+        "interface": "lo",
+        "schedule": []
+      },
+      "netem": null,
+      "completion_reason": "all",
+      "time_s": 2.788597768999921,
+      "recognition_s": 0.193057060000001,
+      "recognition_stage": "preview",
+      "bytes_before_recognition": 37724,
+      "recognition_basis": "ground-truth IoU\u22650.50",
+      "tx_bytes": 994021,
+      "rx_bytes": 994021,
+      "tiles": 40,
+      "tiles_total": 40,
+      "application_retries": 0,
+      "application_recovery_bytes": 0,
+      "simulated_recovery_bytes": 0,
+      "psnr": 33.64980422001421,
+      "ssim": 0.9556356550434716,
+      "image_exact": false,
+      "roi_psnr": 33.79629939355338,
+      "roi_ssim": 0.9527839621259262,
+      "roi_exact_count": 0,
+      "roi_count": 1,
+      "precision": 0.5,
+      "recall": 1.0,
+      "tp": 1,
+      "fp": 1,
+      "fn": 0,
+      "predictions": [
+        {
+          "box": [
+            558.7116479873657,
+            676.8947601318359,
+            654.9642324447632,
+            841.8725967407227
+          ],
+          "label": "person",
+          "confidence": 0.5416951179504395
+        },
+        {
+          "box": [
+            598.5750913619995,
+            678.1955242156982,
+            652.4785280227661,
+            798.5538959503174
+          ],
+          "label": "person",
+          "confidence": 0.43865275382995605
+        }
+      ],
+      "annotations": [
+        {
+          "box": [
+            588.4502923976609,
+            678.3625730994153,
+            654.9707602339181,
+            793.859649122807
+          ],
+          "label": "person",
+          "visibility": "100"
+        }
+      ],
+      "tile_order": [
+        18,
+        26,
+        17,
+        25,
+        19,
+        27,
+        10,
+        9,
+        11,
+        34,
+        33,
+        35,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        12,
+        13,
+        14,
+        15,
+        16,
+        20,
+        21,
+        22,
+        23,
+        24,
+        28,
+        29,
+        30,
+        31,
+        32,
+        36,
+        37,
+        38,
+        39
+      ],
+      "windows": [
+        {
+          "round": 1,
+          "tile_ids": [
+            18,
+            26,
+            17,
+            25,
+            19,
+            27,
+            10
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [
+            18,
+            26,
+            17,
+            25,
+            19,
+            27,
+            10,
+            9,
+            11
+          ],
+          "priorities": {
+            "18": 0.78085,
+            "26": 0.738962,
+            "17": 0.490085,
+            "25": 0.490085,
+            "19": 0.439987,
+            "27": 0.439987,
+            "10": 0.377303
+          }
+        },
+        {
+          "round": 2,
+          "tile_ids": [
+            9,
+            11,
+            34,
+            33,
+            35,
+            0,
+            1,
+            2
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [
+            9,
+            11
+          ],
+          "priorities": {
+            "9": 0.361637,
+            "11": 0.337859,
+            "34": 0.157974,
+            "33": 0.146376,
+            "35": 0.128359,
+            "0": 0.1,
+            "1": 0.1,
+            "2": 0.1
+          }
+        },
+        {
+          "round": 3,
+          "tile_ids": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            12
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "3": 0.1,
+            "4": 0.1,
+            "5": 0.1,
+            "6": 0.1,
+            "7": 0.1,
+            "8": 0.1,
+            "12": 0.1
+          }
+        },
+        {
+          "round": 4,
+          "tile_ids": [
+            13,
+            14,
+            15,
+            16,
+            20,
+            21
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "13": 0.1,
+            "14": 0.1,
+            "15": 0.1,
+            "16": 0.1,
+            "20": 0.1,
+            "21": 0.1
+          }
+        },
+        {
+          "round": 5,
+          "tile_ids": [
+            22,
+            23,
+            24,
+            28,
+            29,
+            30
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "22": 0.1,
+            "23": 0.1,
+            "24": 0.1,
+            "28": 0.1,
+            "29": 0.1,
+            "30": 0.1
+          }
+        },
+        {
+          "round": 6,
+          "tile_ids": [
+            31,
+            32,
+            36,
+            37,
+            38,
+            39
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "31": 0.1,
+            "32": 0.1,
+            "36": 0.1,
+            "37": 0.1,
+            "38": 0.1,
+            "39": 0.1
+          }
+        }
+      ]
+    },
+    {
+      "session": "f3ba8a9aaf9743cf8b5e3cc7a6c27853",
+      "image": "Actor001_a10_f0114.jpg",
+      "image_path": "data/nomad/images/Actor001/Actor001_a10/Actor001_a10_f0114.jpg",
+      "dataset": "nomad",
+      "modality": "visual",
+      "strategy": "fixed",
+      "repeat": 1,
+      "width": 2000,
+      "height": 1125,
+      "model": "yolov8n.onnx",
+      "model_sha256": "162ec5e9d2886fc411e4b81811c731e81a72c8f85571de1e0ab040833d92d4f2",
+      "configuration": {
+        "strategy": "fixed",
+        "tile_width": 256,
+        "tile_height": 256,
+        "preview_edge": 384,
+        "quality": 84,
+        "confidence": 0.15,
+        "recognition": 0.35,
+        "classes": [
+          "person"
+        ],
+        "weights": [
+          0.28,
+          0.17,
+          0.32,
+          0.13,
+          0.1
+        ],
+        "completion": "all",
+        "tile_budget": 24,
+        "max_batch": 8,
+        "ack_timeout": 2,
+        "ack_retries": 2,
+        "analysis_every": 8
+      },
+      "network": {
+        "mode": "application",
+        "kbps": 5000,
+        "delay_ms": 8,
+        "jitter_ms": 0,
+        "loss_pct": 0,
+        "seed": 1729,
+        "interface": "lo",
+        "schedule": []
+      },
+      "netem": null,
+      "completion_reason": "all",
+      "time_s": 2.8924201669999547,
+      "recognition_s": 0.19628739999996014,
+      "recognition_stage": "preview",
+      "bytes_before_recognition": 37315,
+      "recognition_basis": "ground-truth IoU\u22650.50",
+      "tx_bytes": 989087,
+      "rx_bytes": 989087,
+      "tiles": 40,
+      "tiles_total": 40,
+      "application_retries": 0,
+      "application_recovery_bytes": 0,
+      "simulated_recovery_bytes": 0,
+      "psnr": 33.689415185606514,
+      "ssim": 0.9568022055597218,
+      "image_exact": false,
+      "roi_psnr": 32.672840330481826,
+      "roi_ssim": 0.9698242114913301,
+      "roi_exact_count": 0,
+      "roi_count": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "tp": 0,
+      "fp": 1,
+      "fn": 1,
+      "predictions": [
+        {
+          "box": [
+            720.9723234176636,
+            659.4028949737549,
+            776.7249345779419,
+            816.0525798797607
+          ],
+          "label": "person",
+          "confidence": 0.47240108251571655
+        },
+        {
+          "box": [
+            733.756947517395,
+            659.7503185272217,
+            775.3473997116089,
+            754.1271686553955
+          ],
+          "label": "person",
+          "confidence": 0.1728082299232483
+        }
+      ],
+      "annotations": [
+        {
+          "box": [
+            735.3801169590644,
+            655.3362573099415,
+            786.9152046783626,
+            772.2953216374269
+          ],
+          "label": "person",
+          "visibility": "80"
+        }
+      ],
+      "tile_order": [
+        18,
+        19,
+        26,
+        27,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "windows": [
+        {
+          "round": 1,
+          "tile_ids": [
+            18,
+            19,
+            26,
+            27,
+            0,
+            1,
+            2,
+            3
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "18": 1.0,
+            "19": 1.0,
+            "26": 1.0,
+            "27": 1.0,
+            "0": 0,
+            "1": 0,
+            "2": 0,
+            "3": 0
+          }
+        },
+        {
+          "round": 2,
+          "tile_ids": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "4": 0,
+            "5": 0,
+            "6": 0,
+            "7": 0,
+            "8": 0,
+            "9": 0,
+            "10": 0,
+            "11": 0
+          }
+        },
+        {
+          "round": 3,
+          "tile_ids": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            20,
+            21
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "12": 0,
+            "13": 0,
+            "14": 0,
+            "15": 0,
+            "16": 0,
+            "17": 0,
+            "20": 0,
+            "21": 0
+          }
+        },
+        {
+          "round": 4,
+          "tile_ids": [
+            22,
+            23,
+            24,
+            25,
+            28,
+            29,
+            30,
+            31
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "22": 0,
+            "23": 0,
+            "24": 0,
+            "25": 0,
+            "28": 0,
+            "29": 0,
+            "30": 0,
+            "31": 0
+          }
+        },
+        {
+          "round": 5,
+          "tile_ids": [
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "32": 0,
+            "33": 0,
+            "34": 0,
+            "35": 0,
+            "36": 0,
+            "37": 0,
+            "38": 0,
+            "39": 0
+          }
+        }
+      ]
+    },
+    {
+      "session": "9d6bb65bc5ff4e78bc245c0a6537f617",
+      "image": "Actor001_a10_f0114.jpg",
+      "image_path": "data/nomad/images/Actor001/Actor001_a10/Actor001_a10_f0114.jpg",
+      "dataset": "nomad",
+      "modality": "visual",
+      "strategy": "adaptive",
+      "repeat": 1,
+      "width": 2000,
+      "height": 1125,
+      "model": "yolov8n.onnx",
+      "model_sha256": "162ec5e9d2886fc411e4b81811c731e81a72c8f85571de1e0ab040833d92d4f2",
+      "configuration": {
+        "strategy": "adaptive",
+        "tile_width": 256,
+        "tile_height": 256,
+        "preview_edge": 384,
+        "quality": 84,
+        "confidence": 0.15,
+        "recognition": 0.35,
+        "classes": [
+          "person"
+        ],
+        "weights": [
+          0.28,
+          0.17,
+          0.32,
+          0.13,
+          0.1
+        ],
+        "completion": "all",
+        "tile_budget": 24,
+        "max_batch": 8,
+        "ack_timeout": 2,
+        "ack_retries": 2,
+        "analysis_every": 8
+      },
+      "network": {
+        "mode": "application",
+        "kbps": 5000,
+        "delay_ms": 8,
+        "jitter_ms": 0,
+        "loss_pct": 0,
+        "seed": 1729,
+        "interface": "lo",
+        "schedule": []
+      },
+      "netem": null,
+      "completion_reason": "all",
+      "time_s": 2.780447429999981,
+      "recognition_s": 0.20150760299998183,
+      "recognition_stage": "preview",
+      "bytes_before_recognition": 37579,
+      "recognition_basis": "ground-truth IoU\u22650.50",
+      "tx_bytes": 989521,
+      "rx_bytes": 989521,
+      "tiles": 40,
+      "tiles_total": 40,
+      "application_retries": 0,
+      "application_recovery_bytes": 0,
+      "simulated_recovery_bytes": 0,
+      "psnr": 33.689415185606514,
+      "ssim": 0.9568022055597218,
+      "image_exact": false,
+      "roi_psnr": 32.672840330481826,
+      "roi_ssim": 0.9698242114913301,
+      "roi_exact_count": 0,
+      "roi_count": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "tp": 0,
+      "fp": 1,
+      "fn": 1,
+      "predictions": [
+        {
+          "box": [
+            720.9723234176636,
+            659.4028949737549,
+            776.7249345779419,
+            816.0525798797607
+          ],
+          "label": "person",
+          "confidence": 0.47240108251571655
+        },
+        {
+          "box": [
+            733.756947517395,
+            659.7503185272217,
+            775.3473997116089,
+            754.1271686553955
+          ],
+          "label": "person",
+          "confidence": 0.1728082299232483
+        }
+      ],
+      "annotations": [
+        {
+          "box": [
+            735.3801169590644,
+            655.3362573099415,
+            786.9152046783626,
+            772.2953216374269
+          ],
+          "label": "person",
+          "visibility": "80"
+        }
+      ],
+      "tile_order": [
+        18,
+        26,
+        19,
+        27,
+        10,
+        11,
+        17,
+        25,
+        20,
+        28,
+        9,
+        34,
+        35,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        12,
+        13,
+        14,
+        15,
+        16,
+        21,
+        22,
+        23,
+        24,
+        29,
+        30,
+        31,
+        32,
+        33,
+        36,
+        37,
+        38,
+        39
+      ],
+      "windows": [
+        {
+          "round": 1,
+          "tile_ids": [
+            18,
+            26,
+            19,
+            27,
+            10,
+            11,
+            17
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [
+            18,
+            26,
+            19,
+            27,
+            10,
+            11,
+            17,
+            25,
+            20,
+            28,
+            9
+          ],
+          "priorities": {
+            "18": 0.846618,
+            "26": 0.748857,
+            "19": 0.723898,
+            "27": 0.699165,
+            "10": 0.422265,
+            "11": 0.422265,
+            "17": 0.351946
+          }
+        },
+        {
+          "round": 2,
+          "tile_ids": [
+            25,
+            20,
+            28,
+            9,
+            34,
+            35,
+            0
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [
+            25,
+            20,
+            28,
+            9
+          ],
+          "priorities": {
+            "25": 0.351946,
+            "20": 0.301756,
+            "28": 0.301756,
+            "9": 0.295693,
+            "34": 0.153665,
+            "35": 0.153665,
+            "0": 0.1
+          }
+        },
+        {
+          "round": 3,
+          "tile_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "1": 0.1,
+            "2": 0.1,
+            "3": 0.1,
+            "4": 0.1,
+            "5": 0.1,
+            "6": 0.1,
+            "7": 0.1
+          }
+        },
+        {
+          "round": 4,
+          "tile_ids": [
+            8,
+            12,
+            13,
+            14,
+            15,
+            16,
+            21
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "8": 0.1,
+            "12": 0.1,
+            "13": 0.1,
+            "14": 0.1,
+            "15": 0.1,
+            "16": 0.1,
+            "21": 0.1
+          }
+        },
+        {
+          "round": 5,
+          "tile_ids": [
+            22,
+            23,
+            24,
+            29,
+            30,
+            31,
+            32
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "22": 0.1,
+            "23": 0.1,
+            "24": 0.1,
+            "29": 0.1,
+            "30": 0.1,
+            "31": 0.1,
+            "32": 0.1
+          }
+        },
+        {
+          "round": 6,
+          "tile_ids": [
+            33,
+            36,
+            37,
+            38,
+            39
+          ],
+          "effective_kbps": 5000,
+          "requested_ids": [],
+          "priorities": {
+            "33": 0.1,
+            "36": 0.1,
+            "37": 0.1,
+            "38": 0.1,
+            "39": 0.1
+          }
+        }
+      ]
+    },
+    {
+      "session": "7d798a119a3f4411b38176f6e61956df",
+      "image": "Actor001_a10_f0114.jpg",
+      "image_path": "data/nomad/images/Actor001/Actor001_a10/Actor001_a10_f0114.jpg",
+      "dataset": "nomad",
+      "modality": "visual",
+      "strategy": "full",
+      "repeat": 1,
+      "width": 2000,
+      "height": 1125,
+      "model": "yolov8n.onnx",
+      "model_sha256": "162ec5e9d2886fc411e4b81811c731e81a72c8f85571de1e0ab040833d92d4f2",
+      "configuration": {
+        "strategy": "full",
+        "tile_width": 256,
+        "tile_height": 256,
+        "preview_edge": 384,
+        "quality": 84,
+        "confidence": 0.15,
+        "recognition": 0.35,
+        "classes": [
+          "person"
+        ],
+        "weights": [
+          0.28,
+          0.17,
+          0.32,
+          0.13,
+          0.1
+        ],
+        "completion": "all",
+        "tile_budget": 24,
+        "max_batch": 8,
+        "ack_timeout": 2,
+        "ack_retries": 2,
+        "analysis_every": 8
+      },
+      "network": {
+        "mode": "application",
+        "kbps": 5000,
+        "delay_ms": 8,
+        "jitter_ms": 0,
+        "loss_pct": 0,
+        "seed": 1729,
+        "interface": "lo",
+        "schedule": []
+      },
+      "netem": null,
+      "completion_reason": "all",
+      "time_s": 1.6724518390000185,
+      "recognition_s": null,
+      "recognition_stage": null,
+      "bytes_before_recognition": null,
+      "recognition_basis": "ground-truth IoU\u22650.50",
+      "tx_bytes": 936777,
+      "rx_bytes": 936777,
+      "tiles": 0,
+      "tiles_total": 0,
+      "application_retries": 0,
+      "application_recovery_bytes": 0,
+      "simulated_recovery_bytes": 0,
+      "psnr": 33.689415185606514,
+      "ssim": 0.9568022055597218,
+      "image_exact": false,
+      "roi_psnr": 32.672840330481826,
+      "roi_ssim": 0.9698242114913301,
+      "roi_exact_count": 0,
+      "roi_count": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "tp": 0,
+      "fp": 1,
+      "fn": 1,
+      "predictions": [
+        {
+          "box": [
+            720.9723234176636,
+            659.4028949737549,
+            776.7249345779419,
+            816.0525798797607
+          ],
+          "label": "person",
+          "confidence": 0.47240108251571655
+        },
+        {
+          "box": [
+            733.756947517395,
+            659.7503185272217,
+            775.3473997116089,
+            754.1271686553955
+          ],
+          "label": "person",
+          "confidence": 0.1728082299232483
+        }
+      ],
+      "annotations": [
+        {
+          "box": [
+            735.3801169590644,
+            655.3362573099415,
+            786.9152046783626,
+            772.2953216374269
+          ],
+          "label": "person",
+          "visibility": "80"
+        }
+      ],
+      "tile_order": [],
+      "windows": []
+    }
+  ],
+  "summary": [
+    {
+      "strategy": "full",
+      "count": 2,
+      "recognized": 1,
+      "labeled_count": 2,
+      "image_exact_count": 0,
+      "roi_exact_count": 0,
+      "roi_count": 2,
+      "precision": 0.3333333333333333,
+      "recall": 0.5,
+      "map50": 0.5,
+      "map50_95": 0.2004950495049505,
+      "time_s": 1.6964506639999968,
+      "recognition_s": 1.686690158000033,
+      "bytes_before_recognition": 941030.0,
+      "tx_bytes": 938988.0,
+      "rx_bytes": 938988.0,
+      "tiles": 0.0,
+      "psnr": 33.66960970281036,
+      "ssim": 0.9562189303015967,
+      "roi_psnr": 33.23456986201761,
+      "roi_ssim": 0.9613040868086282,
+      "application_retries": 0.0,
+      "application_recovery_bytes": 0.0,
+      "simulated_recovery_bytes": 0.0
+    },
+    {
+      "strategy": "fixed",
+      "count": 2,
+      "recognized": 2,
+      "labeled_count": 2,
+      "image_exact_count": 0,
+      "roi_exact_count": 0,
+      "roi_count": 2,
+      "precision": 0.3333333333333333,
+      "recall": 0.5,
+      "map50": 0.5,
+      "map50_95": 0.2004950495049505,
+      "time_s": 2.7684238964999395,
+      "recognition_s": 0.1989349009999728,
+      "bytes_before_recognition": 37387.0,
+      "tx_bytes": 991337.5,
+      "rx_bytes": 991337.5,
+      "tiles": 40.0,
+      "psnr": 33.66960970281036,
+      "ssim": 0.9562189303015967,
+      "roi_psnr": 33.23456986201761,
+      "roi_ssim": 0.9613040868086282,
+      "application_retries": 0.0,
+      "application_recovery_bytes": 0.0,
+      "simulated_recovery_bytes": 0.0
+    },
+    {
+      "strategy": "adaptive",
+      "count": 2,
+      "recognized": 2,
+      "labeled_count": 2,
+      "image_exact_count": 0,
+      "roi_exact_count": 0,
+      "roi_count": 2,
+      "precision": 0.3333333333333333,
+      "recall": 0.5,
+      "map50": 0.5,
+      "map50_95": 0.2004950495049505,
+      "time_s": 2.784522599499951,
+      "recognition_s": 0.19728233149999141,
+      "bytes_before_recognition": 37651.5,
+      "tx_bytes": 991771.0,
+      "rx_bytes": 991771.0,
+      "tiles": 40.0,
+      "psnr": 33.66960970281036,
+      "ssim": 0.9562189303015967,
+      "roi_psnr": 33.23456986201761,
+      "roi_ssim": 0.9613040868086282,
+      "application_retries": 0.0,
+      "application_recovery_bytes": 0.0,
+      "simulated_recovery_bytes": 0.0
+    }
+  ]
+}
