@@ -16,7 +16,7 @@ from .core import Detection, canonical, display_rgb, iou
 MODEL_URL = ("https://huggingface.co/salim4n/yolov8n-detect-onnx/resolve/"
              "98100409491fa67f62a2e780a4efe485b86dfd0b/yolov8n-onnx-web/yolov8n.onnx")
 MODEL_SHA = "162ec5e9d2886fc411e4b81811c731e81a72c8f85571de1e0ab040833d92d4f2"
-DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "models" / "yolov8n.onnx"
+DEFAULT_MODEL = Path("models/yolov8n.onnx")
 _CACHE_LOCK = Lock()
 _MODELS: dict[Path, YoloDetector] = {}
 

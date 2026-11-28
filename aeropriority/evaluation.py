@@ -12,54 +12,7 @@ from threading import Event
 
 import numpy as np
 from PIL import Image
-try:
-    from skimage.metrics import structural_similarity
-except ImportError:
-    def _uniform_filter_2d(arr: np.ndarray, size: int) -> np.ndarray:
-        """Pure-NumPy 2D uniform box filter with reflect padding matching scipy.ndimage.uniform_filter."""
-        pad_before = size // 2
-        pad_after = size - 1 - pad_before
-        padded = np.pad(arr, ((pad_before, pad_after), (pad_before, pad_after)), mode="reflect")
-        cs = np.cumsum(np.pad(padded, ((1, 0), (1, 0)), mode="constant"), axis=0)
-        cs = np.cumsum(cs, axis=1)
-        h, w = arr.shape
-        return (cs[size:size + h, size:size + w] - cs[:h, size:size + w]
-                - cs[size:size + h, :w] + cs[:h, :w]) / (size * size)
-
-    def structural_similarity(im1: np.ndarray, im2: np.ndarray, *, data_range: float = 255.0,
-                              win_size: int = 7, channel_axis: int | None = None) -> float:
-        """Wang et al. (2004) SSIM fallback when scikit-image/scipy cannot be loaded."""
-        if channel_axis is not None:
-            channels = np.moveaxis(im1, channel_axis, -1), np.moveaxis(im2, channel_axis, -1)
-            return float(np.mean([structural_similarity(channels[0][..., c], channels[1][..., c],
-                                                        data_range=data_range, win_size=win_size,
-                                                        channel_axis=None)
-                                  for c in range(channels[0].shape[-1])]))
-        x = im1.astype(np.float64)
-        y = im2.astype(np.float64)
-        c1 = (0.01 * data_range) ** 2
-        c2 = (0.03 * data_range) ** 2
-        ux = _uniform_filter_2d(x, win_size)
-        uy = _uniform_filter_2d(y, win_size)
-        uxx = _uniform_filter_2d(x * x, win_size)
-        uyy = _uniform_filter_2d(y * y, win_size)
-        uxy = _uniform_filter_2d(x * y, win_size)
-        vx = uxx - ux * ux
-        vy = uyy - uy * uy
-        vxy = uxy - ux * uy
-        # Sample covariance correction matching skimage's default (use_sample_covariance=True)
-        n = win_size * win_size
-        cov_norm = n / max(1, n - 1)
-        vx *= cov_norm
-        vy *= cov_norm
-        vxy *= cov_norm
-        num = (2.0 * ux * uy + c1) * (2.0 * vxy + c2)
-        den = (ux * ux + uy * uy + c1) * (vx + vy + c2)
-        ssim_map = num / den
-        pad = (win_size - 1) // 2
-        if ssim_map.shape[0] > 2 * pad and ssim_map.shape[1] > 2 * pad:
-            ssim_map = ssim_map[pad:-pad, pad:-pad]
-        return float(np.mean(ssim_map))
+from skimage.metrics import structural_similarity
 
 from .core import Annotation, Detection, STRATEGIES, TransferConfig, iou
 from .datasets import Sample, load
@@ -82,14 +35,12 @@ def match(detections, targets, threshold=.5):
 
 def accuracy(detections, targets, confidence):
     if targets is None:
-        return {"precision": None, "recall": None, "f1": None, "tp": None, "fp": None, "fn": None}
+        return {"precision": None, "recall": None, "tp": None, "fp": None, "fn": None}
     trace = match([d for d in detections if d.confidence >= confidence], targets)
     tp = sum(flag for _, flag in trace)
     fp, fn = len(trace) - tp, len(targets) - tp
-    precision = tp / (tp + fp) if tp + fp else None
-    recall = tp / (tp + fn) if tp + fn else None
-    f1 = (2 * tp / (2 * tp + fp + fn)) if (2 * tp + fp + fn) else None
-    return {"precision": precision, "recall": recall, "f1": f1, "tp": tp, "fp": fp, "fn": fn}
+    return {"precision": tp / (tp + fp) if tp + fp else None,
+            "recall": tp / (tp + fn) if tp + fn else None, "tp": tp, "fp": fp, "fn": fn}
 
 
 def mean_average_precision(rows: list[dict], thresholds=(.5,)) -> float | None:
@@ -141,46 +92,9 @@ def roi_quality(original, reconstructed, targets):
             "roi_count": len(values)}
 
 
-def background_quality(original: Image.Image, reconstructed: Image.Image, boxes) -> float | None:
-    """Compute PSNR (dB) over background pixels outside all given bounding boxes."""
-    a = np.asarray(original, dtype=np.float32)
-    b = np.asarray(reconstructed, dtype=np.float32)
-    if a.shape != b.shape:
-        return None
-    h, w = a.shape[:2]
-    mask = np.ones((h, w), dtype=bool)
-    for box in boxes or ():
-        x1 = max(0, int(np.floor(box[0])))
-        y1 = max(0, int(np.floor(box[1])))
-        x2 = min(w, int(np.ceil(box[2])))
-        y2 = min(h, int(np.ceil(box[3])))
-        if x2 > x1 and y2 > y1:
-            mask[y1:y2, x1:x2] = False
-    if not np.any(mask):
-        return None
-    diff = (a[mask] - b[mask]) ** 2
-    mse = float(np.mean(diff))
-    peak = 65535.0 if original.mode == "I;16" else 255.0
-    return float(10 * np.log10((peak ** 2) / mse)) if mse > 0 else None
-
-
 def avg(values):
     values = [value for value in values if value is not None]
     return sum(values) / len(values) if values else None
-
-
-def stats(values) -> dict[str, float | int | None]:
-    clean = [float(v) for v in values if v is not None]
-    n = len(clean)
-    if not n:
-        return {"mean": None, "median": None, "std": None, "n": 0}
-    arr = np.asarray(clean, dtype=np.float64)
-    return {
-        "mean": float(np.mean(arr)),
-        "median": float(np.median(arr)),
-        "std": float(np.std(arr, ddof=1)) if n > 1 else 0.0,
-        "n": n,
-    }
 
 
 def evaluate(samples: list[Sample], config: TransferConfig, network: Network, detector,
@@ -220,9 +134,6 @@ def evaluate(samples: list[Sample], config: TransferConfig, network: Network, de
                         t.label == d.label and iou(d.box, t.box) >= .5 for t in targets))
                     for d in point["detections"])), None)
                 psnr, ssim, exact = quality(original, received.image)
-                total_tiles = received.report["total_tiles"]
-                detail_cov = 1.0 if strategy == "full" else (sender["acknowledged_count"] / total_tiles if total_tiles else 0.0)
-                first_det = received.report.get("first_detection")
                 rows.append({
                     "session": received.session, "image": sample.path.name, "image_path": str(sample.path),
                     "dataset": sample.dataset, "modality": sample.modality, "strategy": strategy,
@@ -230,25 +141,12 @@ def evaluate(samples: list[Sample], config: TransferConfig, network: Network, de
                     "model": getattr(detector, "name", "test-double"), "model_sha256": getattr(detector, "sha256", None),
                     "configuration": asdict(settings), "network": asdict(condition),
                     "netem": sender["netem"], "completion_reason": sender["completion_reason"],
-                    "time_s": sender["elapsed_s"],
-                    "end_to_end_s": sender.get("end_to_end_s", sender["elapsed_s"]),
-                    "sender_inference_s": sender.get("sender_inference_s", 0.0),
-                    "preview_generation_s": sender.get("preview_generation_s", 0.0),
-                    "tile_grid_s": sender.get("tile_grid_s", 0.0),
-                    "pre_encoding_s": sender.get("pre_encoding_s", 0.0),
-                    "live_encoding_s": sender.get("live_encoding_s", 0.0),
-                    "scheduler_s": sender.get("scheduler_s", 0.0),
-                    "receiver_decoding_s": received.report.get("receiver_decoding_s", 0.0),
-                    "reconstruction_s": received.report.get("reconstruction_s", 0.0),
-                    "receiver_inference_s": received.report.get("receiver_inference_s", 0.0),
-                    "first_detection_s": first_det["seconds"] if first_det else None,
-                    "recognition_s": first["seconds"] if first else None,
+                    "time_s": sender["elapsed_s"], "recognition_s": first["seconds"] if first else None,
                     "recognition_stage": first["stage"] if first else None,
                     "bytes_before_recognition": first["bytes"] if first else None,
                     "recognition_basis": "ground-truth IoU≥0.50" if targets is not None else "detector confidence only",
                     "tx_bytes": sender["bytes_sent"], "rx_bytes": received.report["bytes_received"],
-                    "tiles": sender["acknowledged_count"], "tiles_total": total_tiles,
-                    "detail_coverage": detail_cov,
+                    "tiles": sender["acknowledged_count"], "tiles_total": received.report["total_tiles"],
                     "application_retries": sender["application_retries"],
                     "application_recovery_bytes": sender["application_recovery_bytes"],
                     "simulated_recovery_bytes": sender["simulated_recovery_bytes"] + received.report["simulated_recovery_bytes"],
@@ -270,31 +168,24 @@ def evaluate(samples: list[Sample], config: TransferConfig, network: Network, de
 
 
 def summarize(rows: list[dict]):
-    fields = ("time_s", "end_to_end_s", "recognition_s", "bytes_before_recognition", "tx_bytes", "rx_bytes",
-              "tiles", "detail_coverage", "scheduler_s", "sender_inference_s", "receiver_inference_s",
+    fields = ("time_s", "recognition_s", "bytes_before_recognition", "tx_bytes", "rx_bytes", "tiles",
               "psnr", "ssim", "roi_psnr", "roi_ssim", "application_retries", "application_recovery_bytes",
               "simulated_recovery_bytes")
     result = []
     for strategy in STRATEGIES:
         trials = [r for r in rows if r["strategy"] == strategy]
         tp, fp, fn = (sum(row.get(key) or 0 for row in trials) for key in ("tp", "fp", "fn"))
-        recognized_count = sum(r["recognition_s"] is not None for r in trials)
         result.append({"strategy": strategy, "count": len(trials),
-                       "recognized": recognized_count,
-                       "recognition_rate": recognized_count / len(trials) if trials else None,
+                       "recognized": sum(r["recognition_s"] is not None for r in trials),
                        "labeled_count": sum(r["annotations"] is not None for r in trials),
                        "image_exact_count": sum(r["image_exact"] for r in trials),
                        "roi_exact_count": sum(r["roi_exact_count"] for r in trials),
                        "roi_count": sum(r["roi_count"] for r in trials),
                        "precision": tp / (tp + fp) if tp + fp else None,
                        "recall": tp / (tp + fn) if tp + fn else None,
-                       "f1": (2 * tp / (2 * tp + fp + fn)) if (2 * tp + fp + fn) else None,
                        "map50": mean_average_precision(trials),
                        "map50_95": mean_average_precision(trials, np.linspace(.5, .95, 10)),
-                       "time_stats": stats([r["time_s"] for r in trials]),
-                       "end_to_end_stats": stats([r.get("end_to_end_s") for r in trials]),
-                       "recognition_stats": stats([r["recognition_s"] for r in trials]),
-                       **{field: avg([r.get(field) for r in trials]) for field in fields}})
+                       **{field: avg([r[field] for r in trials]) for field in fields}})
     return result
 
 

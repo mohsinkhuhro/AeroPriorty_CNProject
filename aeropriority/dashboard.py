@@ -11,10 +11,10 @@ from uuid import uuid4
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
-from .core import TransferConfig, display_rgb, encode, open_image, validate_image_size
+from .core import TransferConfig, display_rgb, encode, open_image
 from .datasets import MODALITIES, NAMES, SOURCES, Sample, load, scan
 from .detection import get_detector
-from .evaluation import background_quality, csv_report, evaluate, markdown_report, quality, roi_quality
+from .evaluation import csv_report, evaluate, markdown_report
 from .protocol import Cancelled, Network
 from .transport import (Prepared, emit_source, netem_status, preview_of, receive_from,
                         sender_socket, serve_once)
@@ -30,7 +30,6 @@ class Job:
         self.stop = Event()
         self.state = {}
         self.images = {}
-        self.full_images = {}
         self.entries = deque(maxlen=100)
         self.thread = None
         self.revision = 0
@@ -39,12 +38,9 @@ class Job:
 
     def emit(self, message=None, **fields):
         pictures = {}
-        full_pictures = {}
         for label in IMAGES:
             if (image := fields.pop(label, None)) is not None:
                 pictures[label] = encode(preview_of(display_rgb(image), 1300), 88, "jpeg")
-                if label in ("source", "reconstruction"):
-                    full_pictures[label] = image.copy()
         with self.lock:
             self.state.update(fields)
             if message:
@@ -52,7 +48,6 @@ class Job:
             for label, picture in pictures.items():
                 self.revision += 1
                 self.images[label] = (self.revision, picture)
-            self.full_images.update(full_pictures)
             if "bytes_received" in fields or "bytes_sent" in fields:
                 now = time.monotonic()
                 count = self.state.get("bytes_sent", 0) + self.state.get("bytes_received", 0)
@@ -73,7 +68,6 @@ class Job:
             self.state = {"status": "Starting"}
             self.entries.clear()
             self.images.clear()
-            self.full_images.clear()
             self.sample_at = 0.
             self.sample_bytes = 0
 
@@ -145,8 +139,7 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
     @app.get("/api/catalog")
     def list_images():
         dataset = request.args.get("dataset", "nomad")
-        default_root = uploads if dataset == "local" else data / dataset
-        root = Path(request.args.get("root") or default_root)
+        root = Path(request.args.get("root") or data / dataset)
         items, warnings = scan(dataset, root, limit=min(250, max(1, request.args.get("limit", 24, type=int))),
                                modality=request.args.get("modality"), split=request.args.get("split", "all"))
         listed = []
@@ -162,36 +155,23 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
     def upload():
         if role == "receiver":
             return jsonify(error="This dashboard is in receiver mode"), 403
-        if "image" not in request.files:
-            raise ValueError("No image file was provided")
         incoming = request.files["image"]
-        raw = incoming.read()
-        if not raw:
-            raise ValueError("Uploaded file is empty")
-        image = open_image(BytesIO(raw), orient=True)
-        validate_image_size(image.width, image.height)
+        image = open_image(BytesIO(incoming.read()), orient=True)
         uploads.mkdir(parents=True, exist_ok=True)
         key = uuid4().hex
         name = Path(incoming.filename.replace("\\", "/")).name or "image"
-        fmt = Path(name).suffix.lstrip(".").upper() or "PNG"
         target = uploads / f"{key}.png"
         image.save(target, "PNG")
         with index_lock:
             catalog[key] = Sample(target, "local", "visual", None)
-        return jsonify(id=key, name=name, modality="visual", annotation=False,
-                       width=image.width, height=image.height, mode=image.mode,
-                       file_size=len(raw), format=fmt)
+        return jsonify(id=key, name=name, modality="visual", annotation=False)
 
     @app.get("/api/catalog/<key>/image")
     def sample_image(key):
-        sample = select([key])[0]
-        image = load(sample)
+        image = load(select([key])[0])
         response = Response(encode(preview_of(display_rgb(image), 1300), 88, "jpeg"), mimetype="image/jpeg")
         response.headers["X-Image-Width"] = str(image.width)
         response.headers["X-Image-Height"] = str(image.height)
-        response.headers["X-Image-Mode"] = str(image.mode)
-        response.headers["X-Image-Size"] = str(sample.path.stat().st_size if sample.path.is_file() else 0)
-        response.headers["X-Image-Format"] = sample.path.suffix.lstrip(".").upper() or "PNG"
         return response
 
     @app.get("/api/state")
@@ -200,27 +180,12 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
 
     @app.get("/api/image/<name>/<label>")
     def operator_image(name, label):
-        if name not in jobs:
-            return "", 404
         job = jobs[name]
         with job.lock:
             if label not in job.images:
                 return "", 404
             revision, image = job.images[label]
         return Response(image, mimetype="image/jpeg", headers={"ETag": f'"{revision}"', "Cache-Control": "no-store"})
-
-    @app.get("/api/download/reconstruction")
-    def download_reconstruction():
-        job = jobs["receiver"]
-        with job.lock:
-            img = job.full_images.get("reconstruction")
-            name = job.state.get("name") or "reconstructed"
-        if img is None:
-            return "", 404
-        stem = Path(str(name)).stem or "reconstructed"
-        payload = encode(img, 100, "png")
-        return Response(payload, mimetype="image/png",
-                        headers={"Content-Disposition": f'attachment; filename="{stem}-reconstructed.png"'})
 
     @app.post("/api/start/<name>")
     def start(name):
@@ -271,21 +236,7 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
                         raise Cancelled("Receiver stopped")
                     if not jobs["sender"].snapshot()["active"]:
                         raise ConnectionError("Local sender exited before opening the socket")
-                rec = receive_from("127.0.0.1", port, get_detector(model), stop, emit)
-                with jobs["sender"].lock:
-                    src_img = jobs["sender"].full_images.get("source")
-                    src_dets = jobs["sender"].state.get("source_detections") or []
-                    src_bytes = jobs["sender"].state.get("source_bytes") or 0
-                if src_img is not None:
-                    full_psnr, full_ssim, _ = quality(src_img, rec.image)
-                    boxes = [tuple(d["box"]) for d in src_dets] or [d.box for d in rec.detections]
-                    roi_metrics = roi_quality(src_img, rec.image, [type("_B", (), {"box": b})() for b in boxes])
-                    bg_psnr = background_quality(src_img, rec.image, boxes)
-                    tx_b = rec.report.get("bytes_received", 0)
-                    reduction = ((src_bytes - tx_b) / src_bytes * 100.0) if src_bytes > 0 else None
-                    emit(full_psnr=full_psnr, full_ssim=full_ssim,
-                         roi_psnr=roi_metrics["roi_psnr"], roi_ssim=roi_metrics["roi_ssim"],
-                         bg_psnr=bg_psnr, source_bytes=src_bytes, data_reduction_pct=reduction)
+                receive_from("127.0.0.1", port, get_detector(model), stop, emit)
 
             jobs["sender"].start(run_sender)
             if name == "local":
@@ -294,8 +245,6 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
 
     @app.post("/api/stop/<name>")
     def stop_job(name):
-        if name not in ("sender", "receiver", "local", "experiment"):
-            return "", 404
         for key in (("sender", "receiver") if name == "local" else (name,)):
             jobs[key].stop.set()
         return jsonify(stopping=name)
@@ -310,18 +259,8 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
         for file in sorted(runs.glob("*.json"), reverse=True):
             try:
                 value = json.loads(file.read_text(encoding="utf-8"))
-                run_list = value.get("runs") or []
-                first_run = run_list[0] if run_list else {}
-                net = value.get("network") or {}
-                records.append({
-                    "id": value["id"],
-                    "created": value["created"],
-                    "summary": value["summary"],
-                    "count": len(run_list),
-                    "images": len({r["image_path"] for r in run_list}),
-                    "image_name": first_run.get("image_name") or (Path(first_run["image_path"]).name if first_run.get("image_path") else None),
-                    "network": {"mode": net.get("mode"), "kbps": net.get("kbps"), "delay_ms": net.get("delay_ms"), "loss_pct": net.get("loss_pct")},
-                })
+                records.append({"id": value["id"], "created": value["created"], "summary": value["summary"],
+                                "count": len(value["runs"]), "images": len({r["image_path"] for r in value["runs"]})})
             except (OSError, ValueError, KeyError):
                 log.warning("Unable to read experiment %s", file.name)
         return jsonify(records)
