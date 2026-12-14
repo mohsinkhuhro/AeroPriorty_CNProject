@@ -27,6 +27,9 @@ from aeropriority.detection import DEFAULT_MODEL, get_detector
 from aeropriority.evaluation import background_quality, quality, roi_quality
 from aeropriority.protocol import Network
 from aeropriority.transport import Prepared, preview_of, receive_from, sender_socket, serve_once
+from aeropriority.transport_v2 import METHODS as V2_METHODS, ReceiverV2, SenderV2
+from aeropriority.linkproxy import LinkProxy
+import socket as _socket
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +89,14 @@ def _load_input_image() -> tuple[str, Image.Image, int, tuple[int, int]]:
     if MAX_SIM_EDGE > 0 and max(img.size) > MAX_SIM_EDGE:
         img = preview_of(img, MAX_SIM_EDGE)
     return name, img, file_bytes, orig_dims
+
+
+def _protocol() -> str:
+    data = request.get_json(silent=True) or request.form or {}
+    proto = str(data.get("protocol", os.environ.get("AEROPRIORITY_PROTOCOL", "v2"))).strip().lower()
+    if proto not in ("v1", "v2"):
+        raise ValueError("protocol must be 'v1' or 'v2'")
+    return proto
 
 
 def _parse_params() -> tuple[TransferConfig, Network]:
@@ -196,6 +207,76 @@ def _run_loopback_transfer(name: str, image: Image.Image, cfg: TransferConfig, n
     }
 
 
+def _run_loopback_transfer_v2(name: str, image: Image.Image, cfg: TransferConfig, net: Network, detector) -> dict:
+    """Protocol v2 (pipelined) over loopback TCP through the in-process LinkProxy link model."""
+    if image.mode not in ("RGB", "L"):
+        image = image.convert("RGB")
+    listener = _socket.create_server(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    out: dict = {}
+
+    def sender_job():
+        conn, _ = listener.accept()
+        listener.close()
+        sender = SenderV2(image, cfg, detector, method=cfg.strategy, link_kbps=net.kbps if net.mode == "application" else 0,
+                          name=name)
+        sender.prepare()
+        out["log"] = sender.transmit(conn)
+        out["sender"] = sender
+        conn.close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        fut = pool.submit(sender_job)
+        proxy = LinkProxy(("127.0.0.1", port), net) if net.mode == "application" else None
+        sock = _socket.create_connection(proxy.address if proxy else ("127.0.0.1", port), timeout=60)
+        rx = ReceiverV2(detector)
+        res = rx.run(sock)
+        sock.close()
+        fut.result(timeout=120)
+    if proxy is not None:
+        proxy.close()
+    log, sender = out["log"], out["sender"]
+    t0 = log.t["t0"]
+    e2e = res["t"]["final_end"] - t0
+    transfer = max(1e-6, res["t"]["last_data_rx"] - log.t["tx_start"])
+    full_psnr, full_ssim, _ = quality(image, rx.canvas)
+    boxes = [d.box for d in sender.hints] or [d.box for d in rx.final_detections]
+    roi_m = roi_quality(image, rx.canvas, [type("_B", (), {"box": b})() for b in boxes])
+    bg_psnr = background_quality(image, rx.canvas, boxes)
+    tx_bytes = int(log.stats["app_bytes_sent"])
+    src_bytes = len(encode(image, cfg.quality, "jpeg"))   # reference size of the Full Image JPEG (not timed)
+    first = next((c for c in sorted(rx.checkpoints, key=lambda c: c["t_end"])
+                  if any(d.confidence >= cfg.recognition for d in c["detections"])), None)
+    # Every tile is labelled: "high" only if a native-resolution tile arrived; preview-covered or
+    # downsampled tiles show preview/background quality ("low"), so the overlay never paints them green.
+    high = {ident for kind, ident, _, _, _, q, div in log.frames if kind == "TILE" and div == 1}
+    qualities = {str(t.id): ("high" if t.id in high else "low") for t in sender.tiles}
+    return {
+        "protocol": "v2", "strategy": cfg.strategy, "name": name, "width": image.width, "height": image.height,
+        "mode": image.mode, "tile_width": cfg.tile_width, "tile_height": cfg.tile_height,
+        "total_tiles": len(sender.tiles), "acknowledged_count": int(log.stats["tiles_sent"]),
+        "completion_reason": "all", "elapsed_s": round(e2e, 4), "end_to_end_s": round(e2e, 4),
+        "transfer_s": round(transfer, 4), "source_bytes": src_bytes, "bytes_sent": tx_bytes,
+        "data_reduction_pct": round((src_bytes - tx_bytes) / src_bytes * 100.0, 2) if src_bytes else 0.0,
+        "mean_tx_kbps": round(tx_bytes * 8 / 1000 / transfer, 2), "application_retries": 0,
+        "simulated_recovery_bytes": int((proxy.stats() if proxy else {}).get("simulated_retransmitted_bytes", 0)),
+        "recognition_s": round(first["t_end"] - t0, 4) if first else None,
+        "recognition_status": "recognised" if first else "none",
+        "full_psnr": round(full_psnr, 2) if full_psnr is not None else None,
+        "full_ssim": round(full_ssim, 4) if full_ssim is not None else None,
+        "roi_psnr": round(roi_m["roi_psnr"], 2) if roi_m["roi_psnr"] is not None else None,
+        "roi_ssim": round(roi_m["roi_ssim"], 4) if roi_m["roi_ssim"] is not None else None,
+        "bg_psnr": round(bg_psnr, 2) if bg_psnr is not None else None,
+        "tile_qualities": qualities, "tile_order": [f[1] for f in log.frames if f[0] == "TILE"],
+        "source_detections": [asdict(d) for d in sender.hints],
+        "receiver_detections": [asdict(d) for d in rx.final_detections],
+        "original_data_url": _to_data_url(image, "jpeg"),
+        "preview_data_url": _to_data_url(preview_of(image, cfg.preview_edge), "jpeg") if cfg.strategy != "full" else None,
+        "reconstructed_data_url": _to_data_url(rx.canvas, "jpeg"),
+        "reconstructed_png_b64": _to_png_b64(rx.canvas),
+    }
+
+
 def create_serverless_app() -> Flask:
     application = Flask(__name__, static_folder=None)
     application.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + (1 << 20)
@@ -273,7 +354,8 @@ def create_serverless_app() -> Flask:
         name, img, file_bytes, orig_dims = _load_input_image()
         cfg, net = _parse_params()
         detector = get_detector(MODEL_PATH)
-        result = _run_loopback_transfer(name, img, cfg, net, detector)
+        runner = _run_loopback_transfer_v2 if _protocol() == "v2" else _run_loopback_transfer
+        result = runner(name, img, cfg, net, detector)
         result["uploaded_file_bytes"] = file_bytes
         result["original_dimensions"] = list(orig_dims)
         result["network"] = {
@@ -305,7 +387,8 @@ def create_serverless_app() -> Flask:
                 detail_budget_s=base_cfg.detail_budget_s,
                 classes=base_cfg.classes,
             )
-            runs.append(_run_loopback_transfer(name, img, cfg, net, detector))
+            runner = _run_loopback_transfer_v2 if _protocol() == "v2" else _run_loopback_transfer
+            runs.append(runner(name, img, cfg, net, detector))
         return jsonify(
             name=name,
             uploaded_file_bytes=file_bytes,

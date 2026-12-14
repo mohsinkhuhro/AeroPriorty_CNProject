@@ -1,3 +1,5 @@
+> **Superseded (audit, Dec 2026).** This document describes the original v1 measurements and is kept for reference. See `final_submission/reports/Code_Audit.md` and `Experimental_Results.md` for the corrected evaluation.
+
 # AeroPriority Benchmark & Ablation Report
 
 ## Experimental Setup

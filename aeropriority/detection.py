@@ -58,7 +58,8 @@ class YoloDetector:
         import onnxruntime as ort
 
         options = ort.SessionOptions()
-        options.intra_op_num_threads = min(4, os.cpu_count() or 1)
+        # AEROPRIORITY_ORT_THREADS lets experiments give each endpoint a fixed CPU budget.
+        options.intra_op_num_threads = int(os.environ.get("AEROPRIORITY_ORT_THREADS", 0)) or min(4, os.cpu_count() or 1)
         options.inter_op_num_threads = 1
         available = set(ort.get_available_providers())
         requested = providers or ["CPUExecutionProvider"]

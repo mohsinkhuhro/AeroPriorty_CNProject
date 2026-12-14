@@ -219,7 +219,10 @@ def serve_once(listener: socket.socket, prepared: Prepared, network: Network,
 
 
 def send_cancel(wire: Wire) -> None:
-    if not wire.stop.is_set() or wire.partial_write:
+    if not wire.stop.is_set():
+        return
+    wire._close_link()   # never interleave a direct write with frames held by the pipelined link
+    if wire.partial_write:
         return
     from .protocol import HEADER
 
@@ -809,6 +812,7 @@ def receive(wire: Wire, detector, emit: Observer) -> Received:
             if last_analysis_count != len(received_ids):
                 analyze(canvas, "final")
             wire.send("DONE_ACK")
+            wire.flush()   # deliver frames still held by the pipelined application link before closing
             report = {**measurements(wire, start), "session": session, "name": meta["name"], "dataset": meta["dataset"],
                       "strategy": cfg.strategy, "completion_reason": reason, "received_count": len(received_ids - {-1}),
                       "total_tiles": total, "recognition": first, "first_detection": first_detection,

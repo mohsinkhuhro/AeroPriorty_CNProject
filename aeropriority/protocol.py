@@ -96,24 +96,32 @@ class Wire:
         parts = (HEADER.pack(len(meta), len(body)), meta, body)
         length = sum(map(len, parts))
         if self.network.mode == "application":
-            rate = self.network.rate(time.monotonic() - self.started)
-            delay = max(0, self.network.delay_ms + self.rng.uniform(
-                -self.network.jitter_ms, self.network.jitter_ms)) / 1000
-            retry_bytes = 0
-            retry_rounds = 0
-            if self.network.loss_pct:
-                log_loss = log(self.network.loss_pct / 100)
-                for start in range(0, length, 1460):
-                    failures = int(log1p(-self.rng.random()) / log_loss)
-                    self.simulated_segments += failures
-                    retry_bytes += failures * min(1460, length - start)
-                    retry_rounds = max(retry_rounds, failures)
-            self.simulated_bytes += retry_bytes
-            delay += retry_rounds * max(.02, 2 * self.network.delay_ms / 1000)
-            if rate:
-                delay += (length + retry_bytes) * 8 / (rate * 1000)
-            if self.stop.wait(delay):
-                raise Cancelled("Stopped by operator")
+            # FIX (audit item P1): v1 slept `delay + serialisation` before EVERY frame, so N frames
+            # paid the one-way propagation delay N times in series (no pipelining) and each per-tile
+            # ACK blocked the receiver for a full one-way delay.  The link is now modelled as a FIFO
+            # bottleneck (serialisation) followed by a pipelined propagation delay (delivery thread).
+            link = getattr(self, "_link", None)
+            if link is None:
+                link = self._link = _PipelinedLink(self)
+            link.submit(b"".join(parts), self.network, self.rng, time.monotonic() - self.started)
+            self.tx += length
+            return length
+        self._close_link()
+        self._write(parts)
+        return length
+
+    def _close_link(self) -> None:
+        link = getattr(self, "_link", None)
+        if link is not None:
+            link.close()
+            self._link = None
+
+    def flush(self, timeout: float = 30.0) -> None:
+        link = getattr(self, "_link", None)
+        if link is not None:
+            link.flush(timeout)
+
+    def _write(self, parts) -> None:
         self.socket.settimeout(.25)
         for part in parts:
             view = memoryview(part)
@@ -129,11 +137,11 @@ class Wire:
                     continue
                 if not written:
                     raise ConnectionError("Peer disconnected during write")
-                self.tx += written
+                if not getattr(self, "_link_writer", False):
+                    self.tx += written
                 self.partial_write = True
                 view = view[written:]
         self.partial_write = False
-        return length
 
     def receive(self, timeout: float = 30) -> tuple[dict, bytes]:
         deadline = time.monotonic() + timeout
@@ -179,3 +187,96 @@ class Wire:
             if not chunk:
                 raise ConnectionError("Peer closed the TCP connection")
             self.buffer.extend(chunk)
+
+
+class _PipelinedLink:
+    """Application-level model of ONE direction of a link (used when Network.mode == "application").
+
+    A frame occupies the bottleneck for its serialisation time (FIFO, at the scheduled rate) and is
+    handed to the peer one propagation delay later by a delivery thread, so consecutive frames
+    overlap in flight as on a real link.  Simulated segment losses add retransmitted bytes to the
+    serialisation time and delay delivery (TCP head-of-line blocking); the byte stream itself is
+    never corrupted because TCP is reliable.  The writer is blocked until its frame reaches the head
+    of the bottleneck queue (back-pressure of a full socket buffer).
+    """
+
+    def __init__(self, wire: "Wire"):
+        import threading
+        from collections import deque
+        self.wire = wire
+        self.queue = deque()
+        self.cv = threading.Condition()
+        self.busy_until = time.monotonic()
+        self.last_arrival = self.busy_until
+        self.closed = False
+        self.error: Exception | None = None
+        self.thread = threading.Thread(target=self._deliver, daemon=True)
+        self.thread.start()
+
+    def submit(self, data: bytes, network: Network, rng: random.Random, elapsed: float) -> None:
+        if self.error is not None:
+            raise self.error
+        now = time.monotonic()
+        rate = network.rate(elapsed)
+        length = len(data)
+        retry_bytes = retry_rounds = 0
+        if network.loss_pct:
+            log_loss = log(network.loss_pct / 100)
+            for start in range(0, length, 1460):
+                failures = int(log1p(-rng.random()) / log_loss)
+                self.wire.simulated_segments += failures
+                retry_bytes += failures * min(1460, length - start)
+                retry_rounds = max(retry_rounds, failures)
+        self.wire.simulated_bytes += retry_bytes
+        serialisation = (length + retry_bytes) * 8 / (rate * 1000) if rate else 0.0
+        start = max(now, self.busy_until)
+        depart = start + serialisation
+        self.busy_until = depart
+        delay = max(0.0, network.delay_ms + rng.uniform(-network.jitter_ms, network.jitter_ms)) / 1000
+        delay += retry_rounds * max(.02, 2 * network.delay_ms / 1000)   # loss recovery (~1 RTT per round)
+        arrival = max(self.last_arrival, depart + delay)                  # in-order delivery
+        self.last_arrival = arrival
+        with self.cv:
+            self.queue.append((arrival, data))
+            self.cv.notify_all()
+        if self.wire.stop.wait(max(0.0, start - time.monotonic())):
+            raise Cancelled("Stopped by operator")
+
+    def _deliver(self) -> None:
+        self.wire._link_writer_thread = True
+        while True:
+            with self.cv:
+                while not self.queue and not self.closed:
+                    self.cv.wait(.25)
+                if not self.queue:
+                    return
+                arrival, data = self.queue[0]
+            wait = arrival - time.monotonic()
+            if wait > 0:
+                if self.wire.stop.wait(min(wait, .25)):
+                    return
+                continue
+            try:
+                self.wire._link_writer = True
+                self.wire._write((data,))
+            except Exception as exc:  # surfaced to the writer on its next submit
+                self.error = exc
+                return
+            finally:
+                self.wire._link_writer = False
+            with self.cv:
+                self.queue.popleft()
+                self.cv.notify_all()
+
+    def flush(self, timeout: float) -> None:
+        end = time.monotonic() + timeout
+        with self.cv:
+            while self.queue and self.error is None and self.thread.is_alive() and time.monotonic() < end:
+                self.cv.wait(.05)
+
+    def close(self) -> None:
+        self.flush(5.0)
+        with self.cv:
+            self.closed = True
+            self.cv.notify_all()
+        self.thread.join(timeout=5.0)
