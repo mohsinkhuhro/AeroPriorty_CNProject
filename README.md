@@ -1,5 +1,14 @@
 # AeroPriority CNProject
 
+> **Audit update (Dec 2026).**
+> * Protocol v2 (`aeropriority/transport_v2.py`) is now the default in the web API.
+> * The v1 application shaper pipelines propagation delay.
+> * `tools/` holds the real-TCP link emulator, the experiment runner and the analysis.
+> * The original v1 protocol is kept for comparison: send `"protocol": "v1"` to the API.
+>
+> See `final_submission/README.md` and `final_submission/reports/` for the audit and the corrected results.
+
+
 **Feedback-Driven, Bandwidth-Aware ROI Image Transmission for Drone Networks**
 
 AeroPriority transmits aerial RGB, grayscale, and 16-bit thermal images over TCP using YOLOv8 ONNX object detection, region-level quality allocation, and adaptive scheduling.

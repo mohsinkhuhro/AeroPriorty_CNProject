@@ -1,0 +1,7 @@
+# Keep shell scripts runnable on Linux even when the repository is checked out on Windows
+*.sh text eol=lf
+# Binary assets: never touch line endings
+*.onnx binary
+*.png binary
+*.jpg binary
+*.gz binary

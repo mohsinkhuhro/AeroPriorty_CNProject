@@ -180,7 +180,9 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
 
     @app.get("/api/image/<name>/<label>")
     def operator_image(name, label):
-        job = jobs[name]
+        job = jobs.get(name)
+        if job is None:  # unknown job name: 404 (previously KeyError -> 400)
+            return "", 404
         with job.lock:
             if label not in job.images:
                 return "", 404
@@ -245,7 +247,10 @@ def create_app(data: Path, model: Path, runs: Path, role: str = "both"):
 
     @app.post("/api/stop/<name>")
     def stop_job(name):
-        for key in (("sender", "receiver") if name == "local" else (name,)):
+        keys = ("sender", "receiver") if name == "local" else (name,)
+        if any(key not in jobs for key in keys):  # unknown job name: 404 (previously KeyError -> 400)
+            return jsonify(error=f"Unknown job {name!r}"), 404
+        for key in keys:
             jobs[key].stop.set()
         return jsonify(stopping=name)
 

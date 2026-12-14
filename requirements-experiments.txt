@@ -1,0 +1,8 @@
+# Extra packages for tools/ (real-TCP experiments, evaluation, tables and figures).
+# The experiment runner and link emulator need Linux with root (network namespaces + TUN).
+-r requirements.txt
+scikit-image>=0.21
+scipy>=1.10
+pandas>=2.0
+matplotlib>=3.7
+tabulate>=0.9
