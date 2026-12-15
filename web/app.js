@@ -68,9 +68,15 @@ function setLoading(isBusy, label = "") {
 }
 
 function readParams() {
-  const kbps = Number($("kbps").value);
-  const delay_ms = Number($("delay_ms").value);
-  const loss_pct = Number($("loss_pct").value);
+  const kbpsRaw = $("kbps").value.trim();
+  const delayRaw = $("delay_ms").value.trim();
+  const lossRaw = $("loss_pct").value.trim();
+  if (!kbpsRaw) throw new Error("Bandwidth is required.");
+  if (!delayRaw) throw new Error("Delay is required.");
+  if (!lossRaw) throw new Error("Packet loss is required.");
+  const kbps = Number(kbpsRaw);
+  const delay_ms = Number(delayRaw);
+  const loss_pct = Number(lossRaw);
   if (!Number.isFinite(kbps) || kbps < 0) throw new Error("Bandwidth must be >= 0 kbps.");
   if (!Number.isFinite(delay_ms) || delay_ms < 0) throw new Error("Delay must be >= 0 ms.");
   if (!Number.isFinite(loss_pct) || loss_pct < 0 || loss_pct >= 100) throw new Error("Packet loss must be 0–99.9%.");
