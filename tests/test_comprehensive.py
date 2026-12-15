@@ -302,15 +302,16 @@ class DatasetErrorHandlingTests(unittest.TestCase):
 class YoloOnnxIntegrationTests(unittest.TestCase):
     def test_real_yolov8n_onnx_inference_and_coordinates(self):
         model_path = Path("models/yolov8n.onnx")
-        img_path = Path("uploads/ab6fa376e86f4525a0f8dc0bbfdca7e9.png")
+        img_path = Path("uploads/visdrone_01.jpg")
         if not model_path.is_file() or not img_path.is_file():
             self.skipTest("Bundled yolov8n.onnx or sample upload image missing")
         detector = YoloDetector(model_path)
         img = open_image(img_path)
-        preds = detector.predict(img, 0.25, ("person",))
+        classes = ("person", "car", "truck")
+        preds = detector.predict(img, 0.25, classes)
         self.assertGreaterEqual(len(preds), 1)
         for d in preds:
-            self.assertEqual(d.label, "person")
+            self.assertIn(d.label, classes)
             self.assertGreaterEqual(d.confidence, 0.25)
             self.assertTrue(0 <= d.box[0] < d.box[2] <= img.width)
             self.assertTrue(0 <= d.box[1] < d.box[3] <= img.height)
