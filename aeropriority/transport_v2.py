@@ -250,29 +250,79 @@ class SenderV2:
         self.tiles = []
         self.plans: dict[int, TilePlan] = {}
         self.payload_cache: dict[tuple[int, int, int], tuple[bytes, bytes]] = {}
+        self.size_cache: dict[int, int] = {}
         self.headers: dict[bytes, int] = {}
         self.preview = b""
         self.image_payload = b""
         self.encode_s = 0.0
 
     # -- stage helpers
+    
     def _tile_jpeg(self, tid: int, quality: int, div: int) -> tuple[bytes, bytes]:
         key = (tid, quality, div)
         if key not in self.payload_cache:
             t0 = clock()
+
             tile = self.tiles[tid]
-            crop = self.crops[tid]
+
+            # Extract only the tile that is about to be transmitted.
+            crop = self.image.crop(tile.box)
+
+            # Reduce background resolution when required.
             if div > 1:
-                crop = crop.resize((max(2, tile.width // div), max(2, tile.height // div)),
-                                   Image.Resampling.BILINEAR)
-            data = jpeg_bytes(crop, quality, optimize=not self.header_dedup, subsampling=0)
-            self.payload_cache[key] = split_jpeg(data) if self.header_dedup else (b"", data)
+                crop = crop.resize(
+                    (
+                        max(2, tile.width // div),
+                        max(2, tile.height // div)
+                    ),
+                    Image.Resampling.BILINEAR
+                )
+
+            data = jpeg_bytes(
+                crop,
+                quality,
+                optimize=not self.header_dedup,
+                subsampling=0
+            )
+
+            self.payload_cache[key] = (
+                split_jpeg(data) if self.header_dedup else (b"", data)
+            )
+
             self.encode_s += clock() - t0
         return self.payload_cache[key]
 
     def _full_tile_bytes(self, tid: int) -> int:
-        header, scan = self._tile_jpeg(tid, self.cfg.quality, 1)
-        return len(scan) + (0 if self.header_dedup else len(header)) + HEADER.size + 9 + TILE_HDR.size
+        if tid not in self.size_cache:
+            tile = self.tiles[tid]
+            crop = self.image.crop(tile.box)
+
+            sample_w = min(32, tile.width)
+            sample_h = min(32, tile.height)
+
+            sample = crop.resize(
+                (sample_w, sample_h),
+                Image.Resampling.BILINEAR
+            )
+
+            sample_data = jpeg_bytes(
+                sample,
+                self.cfg.quality,
+                optimize=False,
+                subsampling=0
+            )
+
+            sample_pixels = sample_w * sample_h
+            tile_pixels = tile.width * tile.height
+
+            estimated = len(sample_data) * tile_pixels / sample_pixels
+
+            self.size_cache[tid] = max(
+                256,
+                int(estimated * 1.5) + HEADER.size + 9 + TILE_HDR.size
+            )
+        return self.size_cache[tid]
+
 
     def prepare(self) -> None:
         T = self.log.t
@@ -292,9 +342,9 @@ class SenderV2:
             for t in self.tiles:
                 t.priority = max((IMPORTANCE.get(d.label, .65) for d in t.detections), default=0)
             T["roi_end"] = clock()
-            # Tile generation: crop extraction for every grid cell
+            # Tile generation: keep tile coordinates only.
+            # Actual image crops are created when each tile is transmitted.
             T["tile_start"] = clock()
-            self.crops = {t.id: self.image.crop(t.box) for t in self.tiles}
             T["tile_end"] = clock()
             # Encoding: preview + every tile that will be transmitted at its planned quality
             T["enc_start"] = clock()
@@ -304,11 +354,17 @@ class SenderV2:
             prev_q = max(25, cfg.quality - 35)
             self.preview = jpeg_bytes(make_preview(self.image, cfg.preview_edge), prev_q, optimize=True)
             self.encode_s += clock() - enc0
-            self.full_est = sum(self._full_tile_bytes(t.id) for t in self.tiles)
+            # Estimate full-resolution sizes without encoding complete tiles.
+            self.full_est = sum(
+            self._full_tile_bytes(t.id)
+            for t in self.tiles
+            )
+
+            # Decide quality and resolution for each tile.
             self._plan_all(spent=0)
-            for plan in self.plans.values():
-                if not plan.skip:
-                    self._tile_jpeg(plan.id, plan.quality, plan.div)
+
+            # Do not encode all tiles here.
+            # Tiles will be encoded individually during transmission.
             T["enc_end"] = clock()
             self.log.stats["encode_cpu_s"] = self.encode_s
         else:
@@ -354,23 +410,47 @@ class SenderV2:
                 return True
         return False
 
+    # def _plan_tile(self, tid: int, ratio: float) -> TilePlan:
+    #     cfg = self.cfg
+    #     if ratio >= 1.0 or self._is_roi(tid):
+    #         return TilePlan(tid, self._is_roi(tid), cfg.quality, 1)
+    #     if self.bg_div_override:
+    #         div = int(self.bg_div_override)
+    #         q = max(22, min(cfg.quality - 45, 32)) if ratio >= 0.35 else max(15, min(cfg.quality - 55, 22))
+    #         if self.bg_quality_override:
+    #             q = int(self.bg_quality_override)
+    #         if div == 1:
+    #             q = cfg.quality
+    #     elif ratio < 0.35:
+    #         q, div = max(15, min(cfg.quality - 55, 22)), 6
+    #     else:
+    #         q, div = max(22, min(cfg.quality - 45, 32)), 4
+    #     skip = (self.skip_redundant_background and div > 1 and (1.0 / div) <= self.preview_scale + 1e-9)
+    #     return TilePlan(tid, False, q, div, skip=skip)
+
+
     def _plan_tile(self, tid: int, ratio: float) -> TilePlan:
         cfg = self.cfg
-        if ratio >= 1.0 or self._is_roi(tid):
-            return TilePlan(tid, self._is_roi(tid), cfg.quality, 1)
-        if self.bg_div_override:
-            div = int(self.bg_div_override)
-            q = max(22, min(cfg.quality - 45, 32)) if ratio >= 0.35 else max(15, min(cfg.quality - 55, 22))
-            if self.bg_quality_override:
-                q = int(self.bg_quality_override)
-            if div == 1:
-                q = cfg.quality
-        elif ratio < 0.35:
-            q, div = max(15, min(cfg.quality - 55, 22)), 6
-        else:
-            q, div = max(22, min(cfg.quality - 45, 32)), 4
-        skip = (self.skip_redundant_background and div > 1 and (1.0 / div) <= self.preview_scale + 1e-9)
-        return TilePlan(tid, False, q, div, skip=skip)
+
+        # Important regions: original resolution and original JPEG quality.
+        if self._is_roi(tid):
+            return TilePlan(tid, True, cfg.quality, 1)
+
+        # Background: aggressively reduce resolution and JPEG quality.
+        # Never allow background tiles to become full quality.
+        div = max(8, int(self.bg_div_override)) if self.bg_div_override is not None else 8
+
+        q = (
+            int(self.bg_quality_override)
+            if self.bg_quality_override is not None
+            else 16
+        )
+
+        # Always transmit background tiles, even if the preview already
+        # contains more detail. The background should retain rough colors
+        # and shapes rather than relying entirely on the preview.
+        return TilePlan(tid, False, q, div, skip=False)
+
 
     def _plan_all(self, spent: int) -> None:
         if not hasattr(self, "roi_set_static"):
