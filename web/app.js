@@ -212,7 +212,10 @@ function renderTable(id, headers, rows, emptyMsg) {
 
 function renderSimulation(res) {
   lastSim = res;
-  set("res-time", res.elapsed_s.toFixed(2) + " s");
+  const transferTime = res.transfer_s ?? res.elapsed_s;
+  const endToEndTime = res.end_to_end_s ?? res.elapsed_s;
+  set("res-time", transferTime.toFixed(2) + " s");
+  set("res-e2e-time", "End-to-end: " + endToEndTime.toFixed(2) + " s");
   set("res-strategy", "Strategy: " + labels[res.strategy]);
   set("res-bytes", bytes(res.bytes_sent) + " / " + bytes(res.source_bytes));
   set("res-reduction", "Data reduction: " + res.data_reduction_pct.toFixed(1) + "%");
@@ -241,21 +244,31 @@ function renderComparison(data) {
   const rows = data.results || [];
   const charts = $("compare-charts");
   charts.replaceChildren();
-
-  [["elapsed_s", "Transmission Time (s)", v => v.toFixed(2) + " s"],
-   ["bytes_sent", "Bytes Transmitted", bytes],
-   ["roi_psnr", "ROI Quality (PSNR dB)", v => v != null ? v.toFixed(2) + " dB" : "N/A"]].forEach(([key, title, fmt]) => {
+  [
+  ["transfer_s", "Transfer Time", v => v.toFixed(2) + " s"],
+  ["bytes_sent", "Bytes Transmitted", bytes],
+  ["roi_psnr", "ROI Quality (PSNR)", v =>
+    v != null ? v.toFixed(2) + " dB" : "N/A"
+  ]].forEach(([key, title, fmt]) => {
     const card = node("div", null, "chart");
     card.append(node("h3", title));
-    const maxVal = Math.max(1e-9, ...rows.map(r => r[key] || 0));
+    const getValue = r =>
+    key === "transfer_s"
+      ? (r.transfer_s ?? r.elapsed_s)
+      : (r[key] ?? 0);
+
+    const maxVal = Math.max(
+      1e-9,
+      ...rows.map(getValue)
+    );
     rows.forEach(r => {
       const row = node("div", null, "chart-row");
       const track = node("span", null, "chart-track");
       const bar = node("i");
-      bar.style.width = ((r[key] || 0) / maxVal * 100) + "%";
+      bar.style.width = (getValue(r) / maxVal * 100) + "%";
       bar.style.background = strategyColors[r.strategy];
       track.append(bar);
-      row.append(node("span", shortLabels[r.strategy]), track, node("strong", fmt(r[key])));
+      row.append(node("span", shortLabels[r.strategy]), track, node("strong", getValue(r)));
       card.append(row);
     });
     charts.append(card);
@@ -263,12 +276,23 @@ function renderComparison(data) {
 
   set("compare-meta", data.name + " · " + data.simulated_dimensions.join("×") + " px · " +
     data.network.kbps + " kbps, " + data.network.delay_ms + " ms, " + data.network.loss_pct + "% loss");
-
+  
   renderTable("compare-table",
-    ["Strategy", "Time (s)", "Bytes Sent", "Data Reduction", "Avg kbps", "ROI PSNR", "BG PSNR", "Full SSIM"],
+    [
+      "Strategy",
+      "Transfer Time",
+      "End-to-End Time",
+      "Bytes Sent",
+      "Data Reduction",
+      "Avg kbps",
+      "ROI PSNR",
+      "BG PSNR",
+      "Full SSIM"
+    ],
     rows.map(r => [
       labels[r.strategy],
-      r.elapsed_s.toFixed(2),
+      (r.transfer_s ?? r.elapsed_s).toFixed(2) + " s",
+      (r.end_to_end_s ?? r.elapsed_s).toFixed(2) + " s",
       bytes(r.bytes_sent),
       r.data_reduction_pct.toFixed(1) + "%",
       r.mean_tx_kbps.toFixed(1),
@@ -276,7 +300,9 @@ function renderComparison(data) {
       r.bg_psnr != null ? r.bg_psnr.toFixed(2) + " dB" : "N/A",
       r.full_ssim != null ? r.full_ssim.toFixed(4) : "N/A",
     ]),
-    "Run a comparison to view results.");
+    "Run a comparison to view results."
+  );
+
   $("btn-export-csv").disabled = !rows.length;
 }
 

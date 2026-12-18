@@ -249,6 +249,9 @@ class SenderV2:
         self.hints: list[Detection] = []
         self.tiles = []
         self.plans: dict[int, TilePlan] = {}
+        self._adaptive_order_cache = None
+        self._adaptive_spatial_cache = {}
+        self.adaptive_order_rebuilds = 0
         self.payload_cache: dict[tuple[int, int, int], tuple[bytes, bytes]] = {}
         self.size_cache: dict[int, int] = {}
         self.headers: dict[bytes, int] = {}
@@ -467,32 +470,99 @@ class SenderV2:
 
     # -- transmission
     def _order(self) -> list[int]:
-        pending = [p for p in self.plans.values() if not getattr(p, "_delivered", False) and not p.skip]
+        pending = [
+            p for p in self.plans.values()
+            if not getattr(p, "_delivered", False) and not p.skip
+        ]
+
         if self.method == "fixed":
-            # ROI tiles by class importance, then ROI context, then background (row-major)
-            return [p.id for p in sorted(pending, key=lambda p: (not p.roi, -self.tiles[p.id].priority, p.id))]
+            return [
+                p.id for p in sorted(
+                    pending,
+                    key=lambda p: (
+                        not p.roi,
+                        -self.tiles[p.id].priority,
+                        p.id
+                    )
+                )
+            ]
+
+        pending_ids = {p.id for p in pending}
+
+        # Reuse the existing ranking if no feedback has changed it.
+        if self._adaptive_order_cache is not None:
+            self._adaptive_order_cache = [
+                tid for tid in self._adaptive_order_cache
+                if tid in pending_ids
+            ]
+
+            if self._adaptive_order_cache:
+                return self._adaptive_order_cache.copy()
+
         fused = list(self.hints)
+
         for det in self.rx_detections:
-            fused = [d for d in fused if d.label != det.label or iou(d.box, det.box) < .4]
+            fused = [
+                d for d in fused
+                if d.label != det.label or iou(d.box, det.box) < 0.4
+            ]
             fused.append(det)
-        cands = [self.tiles[p.id] for p in pending]
-        for t in cands:
-            t.acknowledged = False
-        sizes = {p.id: self._full_tile_bytes(p.id) for p in pending}
-        cfg = self.cfg
-        window_cfg = TransferConfig(**{**asdict(cfg), "max_batch": 32})
+
+        candidates = [self.tiles[p.id] for p in pending]
+
+        for tile in candidates:
+            tile.acknowledged = False
+
+        sizes = {
+            p.id: self._full_tile_bytes(p.id)
+            for p in pending
+        }
+
+        window_cfg = TransferConfig(
+            **{**asdict(self.cfg), "max_batch": 32}
+        )
+
         ranked = []
-        remaining = list(cands)
-        while remaining:  # adaptive_window returns at most max_batch tiles; iterate for a full ranking
-            win = adaptive_window(remaining, fused, self.requests if self.feedback_enabled else {}, sizes,
-                                  self.link_kbps, window_cfg)
-            if not win:
-                win = remaining[:1]
-            ranked.extend(win)
-            ids = {t.id for t in win}
-            remaining = [t for t in remaining if t.id not in ids]
-        roi_first = sorted(ranked, key=lambda t: (not self.plans[t.id].roi,))  # stable: ROI tiles first
-        return [t.id for t in roi_first]
+        remaining = list(candidates)
+
+        while remaining:
+            window = adaptive_window(
+                remaining,
+                fused,
+                self.requests if self.feedback_enabled else {},
+                sizes,
+                self.link_kbps,
+                window_cfg,
+                spatial_cache=self._adaptive_spatial_cache
+            )
+
+            if not window:
+                window = remaining[:1]
+
+            ranked.extend(window)
+
+            selected = {tile.id for tile in window}
+
+            remaining = [
+                tile for tile in remaining
+                if tile.id not in selected
+            ]
+
+        # Keep important regions first, preserving adaptive ranking
+        # within the ROI and background groups.
+        roi_first = sorted(
+            ranked,
+            key=lambda tile: not self.plans[tile.id].roi
+        )
+
+        self._adaptive_order_cache = [
+            tile.id for tile in roi_first
+        ]
+
+        self.adaptive_order_rebuilds += 1
+
+        return self._adaptive_order_cache.copy()
+
 
     def _apply_feedback(self, meta: dict) -> None:
         req = {int(i): float(u) for i, u in meta.get("req", []) if 0 <= int(i) < len(self.tiles)}
@@ -500,6 +570,7 @@ class SenderV2:
                 for d in meta.get("det", [])]
         self.requests = req
         self.rx_detections = dets
+        self._adaptive_order_cache = None
         # Upgrade: a requested tile that was skipped or sent at low quality is (re)sent at full quality.
         for tid in req:
             plan = self.plans.get(tid)
@@ -556,7 +627,6 @@ class SenderV2:
             send(pack_frame("P", self.preview), "PREVIEW")
             while True:
                 if self.feedback_enabled:
-                    select.select([], [sock], [], 5.0)   # writable == not-sent bytes below NOTSENT_LOWAT
                     drain_feedback()
                 order = self._order()
                 if not order:
@@ -574,8 +644,6 @@ class SenderV2:
                 body = TILE_HDR.pack(tid, hid, plan.quality, plan.div) + scan
                 send(pack_frame("T", body), "TILE", tid, plan.quality, plan.div)
                 plan._delivered = True
-                if self.method == "adaptive":
-                    self._plan_all(sent_bytes)
             skipped = sorted(p.id for p in self.plans.values() if p.skip and not getattr(p, "_delivered", False))
             self.log.stats["tiles_skipped_preview_covered"] = len(skipped)
         else:
@@ -590,6 +658,40 @@ class SenderV2:
                 break
             if item[0].get("t") == "F":
                 self.log.feedback.append((item[4], item[0].get("seq"), len(item[0].get("req", [])), len(item[0].get("det", []))))
+        
+        tile_frames = [
+            frame for frame in self.log.frames
+            if frame[0] == "TILE"
+        ]
+
+        roi_tile_bytes = sum(
+            frame[2] for frame in tile_frames if frame[6] == 1
+        )
+
+        background_tile_bytes = sum(
+            frame[2] for frame in tile_frames if frame[6] > 1
+        )
+
+        self.log.stats.update(
+            feedback_messages=len(self.log.feedback),
+
+            feedback_requested_tiles=sum(
+                item[2] for item in self.log.feedback
+            ),
+
+            feedback_detected_objects=sum(
+                item[3] for item in self.log.feedback
+            ),
+
+            adaptive_order_rebuilds=self.adaptive_order_rebuilds,
+
+            tile_encode_cpu_s=round(self.encode_s, 6),
+
+            roi_tile_bytes=roi_tile_bytes,
+
+            background_tile_bytes=background_tile_bytes
+        )
+
         self.log.stats.update(app_bytes_sent=sent_bytes, frames_sent=len(self.log.frames),
                               tiles_sent=sum(1 for f in self.log.frames if f[0] == "TILE"),
                               roi_tiles=len(self.roi_set_static) if self.method in TILED else None,

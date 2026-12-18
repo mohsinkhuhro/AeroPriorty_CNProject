@@ -1,0 +1,237 @@
+AEROPRIORITY DIAGNOSTIC AUDIT
+========================================================================
+Project root: C:\Assignments & Lab\Computer Networks\Project\Actual_project\AeroPriorty_CNProject
+Git commit:   8f59cad
+
+1) SOURCE FILE INVENTORY
+------------------------------------------------------------------------
+aeropriority/__init__.py: 1 lines
+aeropriority/__main__.py: 3 lines
+aeropriority/cli.py: 159 lines
+aeropriority/core.py: 239 lines
+aeropriority/dashboard.py: 289 lines
+aeropriority/datasets.py: 369 lines
+aeropriority/detection.py: 115 lines
+aeropriority/evaluation.py: 334 lines
+aeropriority/linkproxy.py: 154 lines
+aeropriority/protocol.py: 282 lines
+aeropriority/scheduling.py: 140 lines
+aeropriority/transport.py: 830 lines
+aeropriority/transport_v2.py: 993 lines
+aeropriority/web/app.js: 618 lines
+aeropriority/web/index.html: 120 lines
+app.py: 416 lines
+audit_aeropriority.py: 290 lines
+tests/test_aeropriority.py: 210 lines
+tests/test_comprehensive.py: 424 lines
+tests/test_v2.py: 143 lines
+tests/test_vercel_app.py: 111 lines
+tools/analysis.py: 759 lines
+tools/build_reports.py: 25 lines
+tools/content_pass.py: 175 lines
+tools/expcommon.py: 163 lines
+tools/experiment_runner.py: 453 lines
+tools/export_extras.py: 51 lines
+tools/netemu.py: 313 lines
+tools/nomad_to_visdrone.py: 91 lines
+tools/select_frames.py: 26 lines
+tools/tcpinfo.py: 23 lines
+tools/v1_as_reported.py: 90 lines
+tools/validate_netemu.py: 107 lines
+tools/verify_tables.py: 96 lines
+tools/windows_verify_v2.py: 128 lines
+tools/worker.py: 244 lines
+web/app.js: 447 lines
+web/index.html: 247 lines
+Total source files scanned: 38
+
+2) SOURCE-CODE FLAGS (manual review required)
+------------------------------------------------------------------------
+[per_tile_ack_or_wait] app.py:27, 140, 156, 178, 210, 211, 245, 251, 257, 272, 273, 274
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] app.py:241, 248, 272, 273, 274
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] audit_aeropriority.py:37, 39, 45, 46, 47, 58, 72, 263, 267, 269
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[tcp_nodelay] audit_aeropriority.py:54, 55
+  TCP_NODELAY is configured somewhere in this file.
+[latency_stage_instrumentation] audit_aeropriority.py:37, 39, 58, 72
+  Some latency-stage instrumentation is present.
+[recognition_metric] audit_aeropriority.py:265
+  Recognition timing terminology exists. Verify the timestamp and success criterion.
+[per_tile_ack_or_wait] aeropriority/cli.py:33, 34, 53, 95
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[per_tile_ack_or_wait] aeropriority/core.py:15, 57, 178, 179, 187, 195, 196, 204, 216
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] aeropriority/core.py:185, 207
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] aeropriority/evaluation.py:31, 144, 145, 224, 250
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] aeropriority/evaluation.py:218
+  Some latency-stage instrumentation is present.
+[recognition_metric] aeropriority/evaluation.py:225, 244
+  Recognition timing terminology exists. Verify the timestamp and success criterion.
+[per_tile_ack_or_wait] aeropriority/linkproxy.py:6, 38, 43, 44, 45
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[tcp_nodelay] aeropriority/linkproxy.py:132
+  TCP_NODELAY is configured somewhere in this file.
+[per_tile_ack_or_wait] aeropriority/protocol.py:96, 101, 149, 200
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[per_tile_ack_or_wait] aeropriority/scheduling.py:23, 58, 62, 66, 72, 88
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] aeropriority/scheduling.py:23, 58, 62, 66
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] aeropriority/transport.py:18, 126, 231, 297, 321, 326, 346, 348, 357, 371, 385, 386
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] aeropriority/transport.py:18, 155, 326, 346, 348, 357, 385, 386, 448, 449, 457, 469
+  Some latency-stage instrumentation is present.
+[recognition_metric] aeropriority/transport.py:626, 647, 678, 709, 710, 818
+  Recognition timing terminology exists. Verify the timestamp and success criterion.
+[per_tile_ack_or_wait] aeropriority/transport_v2.py:5, 6, 8, 9, 10, 17, 43, 106, 110, 171, 207, 231
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[repeated_full_tile_estimation] aeropriority/transport_v2.py:298, 362, 400, 517
+  Tile byte estimation exists. Check whether it repeatedly crops/resizes tiles during scheduling.
+[tcp_nodelay] aeropriority/transport_v2.py:587, 757
+  TCP_NODELAY is configured somewhere in this file.
+[latency_stage_instrumentation] aeropriority/transport_v2.py:5, 10, 43, 207, 232, 246, 335, 337, 353, 371, 374, 389
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tests/test_aeropriority.py:17, 37, 49, 55, 61, 70, 99, 111, 131, 135, 136, 141
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tests/test_aeropriority.py:17, 55, 61, 100
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tests/test_comprehensive.py:30, 139, 173, 176, 199, 210, 225, 226, 229, 234, 237, 240
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tests/test_comprehensive.py:30, 221, 248, 253, 395
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tests/test_v2.py:87, 98, 100, 118
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tests/test_v2.py:118, 121, 122
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tools/analysis.py:209, 235, 368, 370, 373, 394, 413, 436, 437, 445, 447, 467
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tools/analysis.py:209, 235, 368, 370, 413, 437, 439, 445, 447, 628
+  Some latency-stage instrumentation is present.
+[recognition_metric] tools/analysis.py:353, 485, 607, 684
+  Recognition timing terminology exists. Verify the timestamp and success criterion.
+[per_tile_ack_or_wait] tools/content_pass.py:5, 45, 150, 153, 164
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[per_tile_ack_or_wait] tools/experiment_runner.py:8, 223, 229, 237, 285, 301, 309, 313, 365, 371
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tools/experiment_runner.py:8, 210, 213, 218, 223, 226, 227, 228, 229, 237, 283, 284
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tools/export_extras.py:20, 34, 36
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tools/export_extras.py:34, 36
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tools/netemu.py:9, 14, 16, 17, 21, 23, 73, 99, 115, 116, 139, 140
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[recognition_metric] tools/select_frames.py:4
+  Recognition timing terminology exists. Verify the timestamp and success criterion.
+[per_tile_ack_or_wait] tools/tcpinfo.py:9, 10, 11, 13, 16, 23
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[per_tile_ack_or_wait] tools/v1_as_reported.py:3, 6, 82, 86
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tools/v1_as_reported.py:6
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tools/validate_netemu.py:63
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[per_tile_ack_or_wait] tools/verify_tables.py:77, 78
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tools/verify_tables.py:77
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] tools/worker.py:17, 33, 88, 134, 173
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] tools/worker.py:88, 173, 188, 191, 238, 240
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] web/app.js:76, 82, 226, 227, 266, 269, 270, 271
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[per_tile_ack_or_wait] web/index.html:57, 77, 93, 117, 121, 128, 153, 178, 206
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[latency_stage_instrumentation] web/index.html:121
+  Some latency-stage instrumentation is present.
+[per_tile_ack_or_wait] aeropriority/web/app.js:127, 331, 343, 428, 487, 490, 491, 492, 493
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+[per_tile_ack_or_wait] aeropriority/web/index.html:35, 45, 69, 73, 81
+  ACK/wait-related code exists. Determine whether it is per tile and on the critical path.
+
+3) EXPERIMENT DATA FILES
+------------------------------------------------------------------------
+docs/evaluation/local_windows_verification.csv: 300 records
+  columns/keys: bg_psnr, bytes_sent, data_reduction_pct, elapsed_s, end_to_end_s, full_ssim, mean_tx_kbps, profile, protocol, recognition_s, repeat, roi_psnr, sample_id, strategy
+docs/evaluation/local_windows_verification.json: 300 records
+  columns/keys: bg_psnr, bytes_sent, data_reduction_pct, elapsed_s, end_to_end_s, full_ssim, mean_tx_kbps, profile, protocol, recognition_s, repeat, roi_psnr, sample_id, strategy
+docs/evaluation/tables/table_A_overall.csv: 18 records
+  columns/keys: E2E latency (s), Eff. throughput (kbps), Link utilisation (%), Method, Network, PSNR (dB), Precision@0.25, ROI-PSNR (dB), Recall@0.25, Recognised (%), Run-level SD of mean E2E (s), SSIM, TTR (s), Transmitted bytes (KB), mAP@0.5, n (frames×runs)
+docs/evaluation/tables/table_B2_v1_breakdown.csv: 9 records
+  columns/keys: Bytes (KB), E2E, v1 definition (ms), Method, Network, Receiver inference passes, Receiver inference, all passes (ms), Sender blocked waiting for ACK/FEEDBACK (ms), Sender prep: detection (ms), Sender prep: tiling+encoding (ms), Session READY→DONE_ACK (ms), n
+docs/evaluation/tables/table_B_latency_breakdown.csv: 18 records
+  columns/keys:   of which receiver final detection,   off-critical-path progressive inference, Detection, Encoding, Feedback/ACK wait, Method, Network, ROI selection, Receiver processing, Sender other (INIT/framing), Tiling, Total E2E, Transmission (network)
+docs/evaluation/tables/table_C_visual_quality.csv: 7 records
+  columns/keys: Frames, Frames recognised (%), Method, PSNR (dB), ROI-PSNR (dB), Recall@0.25, SSIM, Transmitted bytes (KB), mAP@0.5
+docs/evaluation/tables/table_D_deadlines.csv: 72 records
+  columns/keys: Complete image by deadline (%), Deadline (s), Method, Network, ROI delivery (%), ROI tiles received, Recall@0.25 (data by deadline), Recognition by deadline (%), TTR of recognised (s), mAP@0.5 (data by deadline)
+docs/evaluation/tables/table_E2_crossover.csv: 4 records
+  columns/keys: 100 kbps, 1000 kbps, 2000 kbps, 250 kbps, 4000 kbps, 500 kbps, 8000 kbps, Crossover bandwidth (kbps), Metric, ROI method
+docs/evaluation/tables/table_E_bandwidth_sweep.csv: 21 records
+  columns/keys: Actual throughput (kbps), Bandwidth (kbps), Bytes (KB), E2E latency (s), E2E vs Full, Method, Recall@0.25, TTR (s), Utilisation (%), n
+docs/evaluation/tables/table_F_ablation.csv: 28 records
+  columns/keys: Ablation, Configuration, Mean latency (s), Method, PSNR (dB), ROI tiles, ROI-PSNR (dB), Recall@0.25, SD (s), TTR (s), Tiles sent, Transmitted bytes (KB), mAP@0.5, n
+docs/evaluation/tables/table_G_before_after.csv: 9 records
+  columns/keys: E2E speed-up v1→v2, Method, Network, v1 as reported (app shaper): E2E s, v1 as reported: bytes KB, v1 as reported: utilisation %, v1 real TCP: E2E s, v1 real TCP: PSNR, v1 real TCP: TTR s, v1 real TCP: bytes KB, v1 real TCP: sender blocked waiting s, v2 real TCP: E2E s, v2: PSNR, v2: TTR s, v2: bytes KB
+docs/evaluation/tables/table_H_time_varying.csv: 15 records
+  columns/keys: App bytes delivered (%), Bytes (KB), E2E (s), Emulator drops (fwd), Method, PSNR (dB), Profile, Recall@0.25, TCP retransmitted segments, TTR (s), n
+examples/results/20261120T051627Z-cdddbfd4.json: 6 records
+  columns/keys: annotations, application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, predictions, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim
+examples/results/20261120T052635Z-9cd5e7d3.json: 3 records
+  columns/keys: annotations, application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, predictions, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim
+examples/results/20261120T052635Z-ec9ab05e.json: 3 records
+  columns/keys: annotations, application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, predictions, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim
+examples/results/20261120T052911Z-83da3282.json: 24 records
+  columns/keys: annotations, application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, predictions, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim
+examples/results/afo-maritime-smoke.csv: 3 records
+  columns/keys: application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim, rx_bytes, session
+examples/results/nomad-benchmark.csv: 24 records
+  columns/keys: application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim, rx_bytes, session
+examples/results/nomad-threshold-smoke.csv: 6 records
+  columns/keys: application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim, rx_bytes, session
+examples/results/wisard-visual-smoke.csv: 3 records
+  columns/keys: application_recovery_bytes, application_retries, bytes_before_recognition, completion_reason, configuration, dataset, fn, fp, height, image, image_exact, image_path, modality, model, model_sha256, netem, network, precision, psnr, recall, recognition_basis, recognition_s, recognition_stage, repeat, roi_count, roi_exact_count, roi_psnr, roi_ssim, rx_bytes, session
+
+4) EXPERIMENT COVERAGE
+------------------------------------------------------------------------
+Total structured records: 873
+Distinct frame/image names found: 6
+Frames: 210417_MtErie_Enterprise_VIS_0003_00000001.jpeg, Actor001_a10_f0001.jpg, Actor001_a10_f0114.jpg, Actor001_a10_f0118.jpg, Actor001_a10_f0122.jpg, a_101.jpg
+Records per strategy/method:
+  adaptive: 224
+  fixed: 224
+  full: 224
+  unknown: 201
+
+5) TIMING METRIC COVERAGE
+------------------------------------------------------------------------
+Rows missing bg_psnr: 273
+Rows missing detection_s: 873
+Rows missing encode_s: 873
+Rows missing end_to_end_s: 273
+Rows missing feedback_s: 873
+Rows missing full_ssim: 201
+Rows missing roi_psnr: 201
+Rows missing transfer_s: 873
+adaptive end_to_end_s: n=200, min=0.3281s, median=1.0830s, mean=1.9724s, max=5.1505s
+fixed end_to_end_s: n=200, min=0.3231s, median=1.0536s, mean=1.9270s, max=5.0914s
+full end_to_end_s: n=200, min=0.2129s, median=1.2623s, mean=2.0107s, max=5.5941s
+
+6) AUTOMATIC INTERPRETATION LIMITS
+------------------------------------------------------------------------
+* A source-code match is a flag for inspection, not proof of a defect.
+* Existing result files cannot prove packet loss was actually injected.
+* Repeated runs require identifiable trial/run IDs; rows alone may not be independent trials.
+* Time-to-Recognition requires a defined recognition threshold and timestamp source.
+* A complete latency breakdown must define whether stages overlap; do not add overlapping timings.
+* For realistic loss/latency/bandwidth tests, use a shaped network path, not plain loopback TCP.
+
+7) WHAT TO SEND BACK
+------------------------------------------------------------------------
+Send this audit_report.txt plus the project ZIP or the listed source/results files.
+Do not send model weights or private credentials.

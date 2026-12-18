@@ -268,6 +268,15 @@ def _run_loopback_transfer_v2(name: str, image: Image.Image, cfg: TransferConfig
         "roi_ssim": round(roi_m["roi_ssim"], 4) if roi_m["roi_ssim"] is not None else None,
         "bg_psnr": round(bg_psnr, 2) if bg_psnr is not None else None,
         "tile_qualities": qualities, "tile_order": [f[1] for f in log.frames if f[0] == "TILE"],
+        "adaptive_diagnostics": {
+            "feedback_messages": log.stats.get("feedback_messages", 0),
+            "feedback_requested_tiles": log.stats.get("feedback_requested_tiles", 0),
+            "feedback_detected_objects": log.stats.get("feedback_detected_objects", 0),
+            "order_rebuilds": log.stats.get("adaptive_order_rebuilds", 0),
+            "tile_encode_cpu_s": log.stats.get("tile_encode_cpu_s", 0),
+            "roi_tile_bytes": log.stats.get("roi_tile_bytes", 0),
+            "background_tile_bytes": log.stats.get("background_tile_bytes", 0)
+        },
         "source_detections": [asdict(d) for d in sender.hints],
         "receiver_detections": [asdict(d) for d in rx.final_detections],
         "original_data_url": _to_data_url(image, "jpeg"),
