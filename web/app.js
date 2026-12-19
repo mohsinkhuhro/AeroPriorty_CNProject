@@ -210,6 +210,31 @@ function renderTable(id, headers, rows, emptyMsg) {
   wrap.replaceChildren(tbl);
 }
 
+function renderLatencyBreakdown(data) {
+  const target = $("latency-breakdown");
+  if (!data) {
+    target.replaceChildren(node("p", "Detailed stage timing is available with protocol v2.", "empty"));
+    return;
+  }
+  const rows = [
+    ["Sender preparation", data.sender_preparation_s],
+    ["  Detection", data.detection_s],
+    ["  ROI selection", data.roi_selection_s],
+    ["  Tiling", data.tiling_s],
+    ["  Preview / planning encoding", data.encoding_preparation_s],
+    ["Preview JPEG encode CPU", data.preview_encode_cpu_s],
+    ["Tile JPEG encode CPU (overlaps transmission)", data.tile_encode_cpu_s],
+    ["Transmission", data.transmission_s],
+    ["Feedback / ACK waiting", data.feedback_wait_s],
+    ["Receiver after last data", data.receiver_post_s],
+    ["  Final detection", data.final_detection_s],
+    ["Progressive inference CPU (overlaps transmission)", data.progressive_inference_s],
+    ["End-to-end", data.end_to_end_s]
+  ].map(([label, seconds]) => [label, seconds == null ? "—" : (seconds * 1000).toFixed(1) + " ms"]);
+  renderTable("latency-breakdown", ["Stage", "Time"], rows, "No timing data.");
+}
+
+
 function renderSimulation(res) {
   lastSim = res;
   const transferTime = res.transfer_s ?? res.elapsed_s;
@@ -218,7 +243,7 @@ function renderSimulation(res) {
   set("res-e2e-time", "End-to-end: " + endToEndTime.toFixed(2) + " s");
   set("res-strategy", "Strategy: " + labels[res.strategy]);
   set("res-bytes", bytes(res.bytes_sent) + " / " + bytes(res.source_bytes));
-  set("res-reduction", "Data reduction: " + res.data_reduction_pct.toFixed(1) + "%");
+  set("res-reduction", "vs reference JPEG: " + res.data_reduction_pct.toFixed(1) + "%");
   set("res-kbps", res.mean_tx_kbps.toFixed(1) + " kbps");
   set("res-retries", "Retries: " + res.application_retries + " · Recovery: " + bytes(res.simulated_recovery_bytes));
   set("res-roi-psnr", res.roi_psnr != null ? res.roi_psnr.toFixed(2) + " dB (ROI)" :
@@ -227,7 +252,10 @@ function renderSimulation(res) {
     (res.full_ssim != null ? "SSIM: " + res.full_ssim.toFixed(4) : "Background PSNR: —"));
   set("res-orig-dims", res.width + " × " + res.height + " px");
   set("res-recon-dims", res.width + " × " + res.height + " px · " + res.completion_reason);
-  set("res-recog-time", res.recognition_s != null ? "Recognition: " + res.recognition_s.toFixed(2) + " s" : "Recognition: —");
+  set("res-recog-time", res.first_detection_s != null
+    ? "First confidence-qualified detection: " + res.first_detection_s.toFixed(2) + " s"
+    : "First detection: —");
+  renderLatencyBreakdown(res.latency_breakdown);
 
   showStage("res-orig-stage", res.original_data_url);
   showStage("res-recon-stage", res.reconstructed_data_url, res);
@@ -283,7 +311,7 @@ function renderComparison(data) {
       "Transfer Time",
       "End-to-End Time",
       "Bytes Sent",
-      "Data Reduction",
+      "Bytes vs Full Image",
       "Avg kbps",
       "ROI PSNR",
       "BG PSNR",
@@ -294,7 +322,10 @@ function renderComparison(data) {
       (r.transfer_s ?? r.elapsed_s).toFixed(2) + " s",
       (r.end_to_end_s ?? r.elapsed_s).toFixed(2) + " s",
       bytes(r.bytes_sent),
-      r.data_reduction_pct.toFixed(1) + "%",
+      r.bytes_vs_full_image_pct == null ? "N/A" :
+        (r.bytes_vs_full_image_pct >= 0
+          ? r.bytes_vs_full_image_pct.toFixed(1) + "% fewer"
+          : Math.abs(r.bytes_vs_full_image_pct).toFixed(1) + "% more"),
       r.mean_tx_kbps.toFixed(1),
       r.roi_psnr != null ? r.roi_psnr.toFixed(2) + " dB" : "N/A",
       r.bg_psnr != null ? r.bg_psnr.toFixed(2) + " dB" : "N/A",

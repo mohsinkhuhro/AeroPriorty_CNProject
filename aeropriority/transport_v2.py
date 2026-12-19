@@ -258,6 +258,7 @@ class SenderV2:
         self.preview = b""
         self.image_payload = b""
         self.encode_s = 0.0
+        self.tile_encode_s = 0.0
 
     # -- stage helpers
     
@@ -292,7 +293,9 @@ class SenderV2:
                 split_jpeg(data) if self.header_dedup else (b"", data)
             )
 
-            self.encode_s += clock() - t0
+            elapsed = clock() - t0
+            self.encode_s += elapsed
+            self.tile_encode_s += elapsed
         return self.payload_cache[key]
 
     def _full_tile_bytes(self, tid: int) -> int:
@@ -352,10 +355,12 @@ class SenderV2:
             # Encoding: preview + every tile that will be transmitted at its planned quality
             T["enc_start"] = clock()
             enc0 = clock()
-            pw, ph = preview_size(self.image.size, cfg.preview_edge)
+            # The preview is the fallback image for every pixel. On a slow
+            # link, shrink it as well as suppressing background refinements.
+            self.preview_edge, prev_q = self._preview_settings()
+            pw, ph = preview_size(self.image.size, self.preview_edge)
             self.preview_scale = min(pw / self.image.width, ph / self.image.height)
-            prev_q = max(25, cfg.quality - 35)
-            self.preview = jpeg_bytes(make_preview(self.image, cfg.preview_edge), prev_q, optimize=True)
+            self.preview = jpeg_bytes(make_preview(self.image, self.preview_edge), prev_q, optimize=True)
             self.encode_s += clock() - enc0
             # Estimate full-resolution sizes without encoding complete tiles.
             self.full_est = sum(
@@ -432,28 +437,59 @@ class SenderV2:
     #     return TilePlan(tid, False, q, div, skip=skip)
 
 
+    def _preview_settings(self) -> tuple[int, int]:
+        """Choose preview dimensions and JPEG quality from link rate (kbps)."""
+        rate = self.link_kbps
+        cfg = self.cfg
+        if rate <= 25:
+            return min(cfg.preview_edge, 96), 24
+        if rate <= 75:
+            return min(cfg.preview_edge, 128), 28
+        if rate <= 150:
+            return min(cfg.preview_edge, 160), 32
+        if rate <= 350:
+            return min(cfg.preview_edge, 192), 36
+        if rate <= 750:
+            return min(cfg.preview_edge, 256), 40
+        if rate <= 1500:
+            return min(cfg.preview_edge, 320), 44
+        return cfg.preview_edge, max(25, cfg.quality - 35)
+
     def _plan_tile(self, tid: int, ratio: float) -> TilePlan:
         cfg = self.cfg
+        is_roi = self._is_roi(tid)
 
-        # Important regions: original resolution and original JPEG quality.
-        if self._is_roi(tid):
-            return TilePlan(tid, True, cfg.quality, 1)
+        # Keep detected and context regions at native resolution and quality.
+        if ratio >= 1.0 or is_roi:
+            return TilePlan(tid, is_roi, cfg.quality, 1)
 
-        # Background: aggressively reduce resolution and JPEG quality.
-        # Never allow background tiles to become full quality.
-        div = max(8, int(self.bg_div_override)) if self.bg_div_override is not None else 8
+        # Progressively degrade background tiles as the estimated byte budget
+        # shrinks.  The preview itself becomes smaller on slow links too.
+        if self.bg_div_override is not None:
+            div = max(1, int(self.bg_div_override))
+            q = max(15, min(cfg.quality - 55, 22)) if ratio < 0.35 else max(22, min(cfg.quality - 45, 32))
+            if self.bg_quality_override is not None:
+                q = int(self.bg_quality_override)
+            if div == 1:
+                q = cfg.quality
+        elif ratio < 0.05:
+            q, div = 15, 16
+        elif ratio < 0.12:
+            q, div = 16, 12
+        elif ratio < 0.25:
+            q, div = 18, 8
+        elif ratio < 0.45:
+            q, div = 22, 6
+        else:
+            q, div = 30, 4
 
-        q = (
-            int(self.bg_quality_override)
-            if self.bg_quality_override is not None
-            else 16
+        # At <=100 kbps, reserve the link for the preview and ROI tiles.
+        # Otherwise, skip refinements that cannot improve on the preview.
+        skip = self.skip_redundant_background and (
+            (0 < self.link_kbps <= 100)
+            or (div > 1 and (1.0 / div) <= self.preview_scale + 1e-9)
         )
-
-        # Always transmit background tiles, even if the preview already
-        # contains more detail. The background should retain rough colors
-        # and shapes rather than relying entirely on the preview.
-        return TilePlan(tid, False, q, div, skip=False)
-
+        return TilePlan(tid, False, q, div, skip=skip)
 
     def _plan_all(self, spent: int) -> None:
         if not hasattr(self, "roi_set_static"):
@@ -615,7 +651,7 @@ class SenderV2:
         init = {"v": VERSION2, "name": self.name, "method": self.method, "w": self.image.width,
                 "h": self.image.height, "mode": self.image.mode}
         if self.method in TILED:
-            init.update(tw=cfg.tile_width, th=cfg.tile_height, pe=cfg.preview_edge,
+            init.update(tw=cfg.tile_width, th=cfg.tile_height, pe=self.preview_edge,
                         hints=[[*map(lambda v: round(v, 1), d.box), round(d.confidence, 3)] for d in self.hints],
                         roi=sorted(self.roi_set_static), fb=self.feedback_enabled,
                         conf=cfg.confidence, rec=cfg.recognition, cls=list(cfg.classes))
@@ -685,7 +721,8 @@ class SenderV2:
 
             adaptive_order_rebuilds=self.adaptive_order_rebuilds,
 
-            tile_encode_cpu_s=round(self.encode_s, 6),
+            tile_encode_cpu_s=round(self.tile_encode_s, 6),
+            encode_cpu_total_s=round(self.encode_s, 6),
 
             roi_tile_bytes=roi_tile_bytes,
 

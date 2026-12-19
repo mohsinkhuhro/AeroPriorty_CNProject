@@ -99,6 +99,13 @@ def _protocol() -> str:
     return proto
 
 
+def _elapsed(t: dict, start: str, end: str) -> float:
+    """Return a non-negative elapsed interval when both monotonic timestamps exist."""
+    if start not in t or end not in t:
+        return 0.0
+    return max(0.0, float(t[end]) - float(t[start]))
+
+
 def _parse_params() -> tuple[TransferConfig, Network]:
     data = request.get_json(silent=True) or request.form or {}
     strategy = str(data.get("strategy", "adaptive")).strip().lower()
@@ -185,12 +192,14 @@ def _run_loopback_transfer(name: str, image: Image.Image, cfg: TransferConfig, n
         "mean_tx_kbps": round(float(sender_summary["mean_tx_kbps"]), 2),
         "application_retries": int(sender_summary["application_retries"]),
         "simulated_recovery_bytes": int(sender_summary["simulated_recovery_bytes"]),
-        "recognition_s": (
-            round(float(received.report["recognition"]["seconds"]), 4)
-            if received.report.get("recognition")
+        # This web path has no ground-truth annotations. Report first detection,
+        # not verified Time-to-Recognition.
+        "first_detection_s": (
+            round(float(received.report["first_detection"]["seconds"]), 4)
+            if received.report.get("first_detection")
             else None
         ),
-        "recognition_status": received.report.get("recognition_status", "none"),
+        "first_detection_status": received.report.get("recognition_status", "none"),
         "full_psnr": round(full_psnr, 2) if full_psnr is not None else None,
         "full_ssim": round(full_ssim, 4) if full_ssim is not None else None,
         "roi_psnr": round(roi_m["roi_psnr"], 2) if roi_m["roi_psnr"] is not None else None,
@@ -245,8 +254,36 @@ def _run_loopback_transfer_v2(name: str, image: Image.Image, cfg: TransferConfig
     bg_psnr = background_quality(image, rx.canvas, boxes)
     tx_bytes = int(log.stats["app_bytes_sent"])
     src_bytes = len(encode(image, cfg.quality, "jpeg"))   # reference size of the Full Image JPEG (not timed)
-    first = next((c for c in sorted(rx.checkpoints, key=lambda c: c["t_end"])
-                  if any(d.confidence >= cfg.recognition for d in c["detections"])), None)
+    first_detection = next(
+        (c for c in sorted(rx.checkpoints, key=lambda c: c["t_end"])
+         if any(d.confidence >= cfg.recognition for d in c["detections"])),
+        None,
+    )
+    # perf_counter is shared by sender/receiver in this same-process loopback demo.
+    t = log.t
+    latency_breakdown = {
+        "sender_preparation_s": round(_elapsed(t, "t0", "tx_start"), 6),
+        "detection_s": round(_elapsed(t, "det_start", "det_end"), 6),
+        "roi_selection_s": round(_elapsed(t, "roi_start", "roi_end"), 6),
+        "tiling_s": round(_elapsed(t, "tile_start", "tile_end"), 6),
+        "encoding_preparation_s": round(_elapsed(t, "enc_start", "enc_end"), 6),
+        # Tile JPEG encoding is lazy and overlaps the transmission interval.
+        "tile_encode_cpu_s": round(float(log.stats.get("tile_encode_cpu_s", 0.0)), 6),
+        "preview_encode_cpu_s": round(max(
+            0.0,
+            float(log.stats.get("encode_cpu_total_s", 0.0)) -
+            float(log.stats.get("tile_encode_cpu_s", 0.0))
+        ), 6),
+        "transmission_s": round(transfer, 6),
+        "feedback_wait_s": 0.0,
+        "receiver_post_s": round(max(0.0, float(res["t"]["final_end"]) - float(res["t"]["last_data_rx"])), 6),
+        "final_detection_s": round(_elapsed(res["t"], "final_start", "final_end"), 6),
+        "progressive_inference_s": round(sum(
+            max(0.0, float(c["t_end"]) - float(c["t_start"]))
+            for c in rx.checkpoints if c.get("stage") != "final"
+        ), 6),
+        "end_to_end_s": round(e2e, 6),
+    }
     # Every tile is labelled: "high" only if a native-resolution tile arrived; preview-covered or
     # downsampled tiles show preview/background quality ("low"), so the overlay never paints them green.
     high = {ident for kind, ident, _, _, _, q, div in log.frames if kind == "TILE" and div == 1}
@@ -260,8 +297,9 @@ def _run_loopback_transfer_v2(name: str, image: Image.Image, cfg: TransferConfig
         "data_reduction_pct": round((src_bytes - tx_bytes) / src_bytes * 100.0, 2) if src_bytes else 0.0,
         "mean_tx_kbps": round(tx_bytes * 8 / 1000 / transfer, 2), "application_retries": 0,
         "simulated_recovery_bytes": int((proxy.stats() if proxy else {}).get("simulated_retransmitted_bytes", 0)),
-        "recognition_s": round(first["t_end"] - t0, 4) if first else None,
-        "recognition_status": "recognised" if first else "none",
+        "first_detection_s": round(first_detection["t_end"] - t0, 4) if first_detection else None,
+        "first_detection_status": "confidence_threshold_met" if first_detection else "none",
+        "latency_breakdown": latency_breakdown,
         "full_psnr": round(full_psnr, 2) if full_psnr is not None else None,
         "full_ssim": round(full_ssim, 4) if full_ssim is not None else None,
         "roi_psnr": round(roi_m["roi_psnr"], 2) if roi_m["roi_psnr"] is not None else None,
@@ -274,6 +312,7 @@ def _run_loopback_transfer_v2(name: str, image: Image.Image, cfg: TransferConfig
             "feedback_detected_objects": log.stats.get("feedback_detected_objects", 0),
             "order_rebuilds": log.stats.get("adaptive_order_rebuilds", 0),
             "tile_encode_cpu_s": log.stats.get("tile_encode_cpu_s", 0),
+            "encode_cpu_total_s": log.stats.get("encode_cpu_total_s", 0),
             "roi_tile_bytes": log.stats.get("roi_tile_bytes", 0),
             "background_tile_bytes": log.stats.get("background_tile_bytes", 0)
         },
@@ -398,6 +437,19 @@ def create_serverless_app() -> Flask:
             )
             runner = _run_loopback_transfer_v2 if _protocol() == "v2" else _run_loopback_transfer
             runs.append(runner(name, img, cfg, net, detector))
+
+        # Compare actual application bytes against the Full Image strategy, not
+        # against a raw JPEG reference that excludes protocol framing.
+        full_row = next((r for r in runs if r.get("strategy") == "full"), None)
+        full_bytes = int(full_row["bytes_sent"]) if full_row else 0
+        for row in runs:
+            row["full_image_bytes"] = full_bytes
+            row["bytes_vs_full_image_pct"] = (
+                round((full_bytes - int(row["bytes_sent"])) / full_bytes * 100.0, 2)
+                if full_bytes else None
+            )
+            row["bytes_vs_full_image_delta"] = int(row["bytes_sent"]) - full_bytes if full_bytes else None
+
         return jsonify(
             name=name,
             uploaded_file_bytes=file_bytes,
